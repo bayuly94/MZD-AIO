@@ -32,7 +32,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.usbReady = false;
     this.autoCache = true;
     this.pendingDownloads = 0;
-    this.theme = (window.localStorage && localStorage.getItem('maps.theme') === 'dark') ? 'dark' : 'light';
+    this.autoTheme = true;
+    this.theme = this.getAutoTheme();
     this.queuedTiles = {};
     this.activeTiles = {};
     this.ws = null;
@@ -45,6 +46,16 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.renderMap();
 
     var self = this;
+
+    setInterval(function() {
+      if (!self.autoTheme) return;
+      var nextTheme = self.getAutoTheme();
+      if (nextTheme !== self.theme) {
+        self.theme = nextTheme;
+        self.applyTheme();
+        self.renderMap();
+      }
+    }, 60000);
 
     this.subscribe(VehicleData.gps.latitude, function(value) {
       var lat = parseFloat(value);
@@ -92,6 +103,16 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
   initShellBridge: function() {
     var self = this;
+
+    setInterval(function() {
+      if (!self.autoTheme) return;
+      var nextTheme = self.getAutoTheme();
+      if (nextTheme !== self.theme) {
+        self.theme = nextTheme;
+        self.applyTheme();
+        self.renderMap();
+      }
+    }, 60000);
     try {
       this.ws = new WebSocket('ws://127.0.0.1:9995/');
       this.ws.onopen = function() {
@@ -157,11 +178,14 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     }
   },
 
+  getAutoTheme: function() {
+    var h = (new Date()).getHours();
+    return (h >= 18 || h < 6) ? 'dark' : 'light';
+  },
+
   toggleTheme: function() {
+    this.autoTheme = false;
     this.theme = (this.theme === 'dark') ? 'light' : 'dark';
-    if (window.localStorage) {
-      localStorage.setItem('maps.theme', this.theme);
-    }
     this.applyTheme();
     this.renderMap();
   },
@@ -213,6 +237,16 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
   bindEvents: function() {
     var self = this;
+
+    setInterval(function() {
+      if (!self.autoTheme) return;
+      var nextTheme = self.getAutoTheme();
+      if (nextTheme !== self.theme) {
+        self.theme = nextTheme;
+        self.applyTheme();
+        self.renderMap();
+      }
+    }, 60000);
 
     this.controlsEl.find('.maps-zoom-in').on('click', function(e) {
       e.stopPropagation();
@@ -302,6 +336,16 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     if (!this.tileLayer) return;
 
     var self = this;
+
+    setInterval(function() {
+      if (!self.autoTheme) return;
+      var nextTheme = self.getAutoTheme();
+      if (nextTheme !== self.theme) {
+        self.theme = nextTheme;
+        self.applyTheme();
+        self.renderMap();
+      }
+    }, 60000);
     var w = this.root.width() || 800;
     var h = this.root.height() || 416;
     var z = this.zoom;
