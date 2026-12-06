@@ -245,6 +245,30 @@
   color: #1a73e8;
 }
 
+[app="app.maps"] .maps-nav-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  height: 42px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 21px;
+  background: #0f9d58;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: bold;
+  letter-spacing: 0.3px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+  z-index: 11;
+  display: none;
+}
+
+[app="app.maps"] .maps-nav-btn.navigating {
+  background: #d93025;
+}
+
 [app="app.maps"].maps-dark .maps-container {
   background: #1a1c1e;
 }

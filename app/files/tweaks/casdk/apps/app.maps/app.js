@@ -38,6 +38,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.routeDistMeters = 0;
     this.routeDurSec = 0;
     this.routeMode = false;
+    this.navActive = false;
     this.usbMount = '/tmp/mnt/sda1';
     this.usbReady = false;
     this.autoCache = true;
@@ -507,6 +508,10 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       '</div>'
     ).appendTo(this.root);
 
+    this.navBtn = $(
+      '<button type="button" class="maps-nav-btn">&#9654; Start</button>'
+    ).appendTo(this.root);
+
     this.controlsEl = $(
       '<div class="maps-controls">' +
         '<div class="maps-rotate-group">' +
@@ -733,11 +738,36 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     return dirs[Math.round(brng / 45) % 8];
   },
 
+  toggleNavigation: function() {
+    if (!this.navActive) {
+      this.navActive = true;
+      this.followGps = true;
+      this.headingUp = true;
+      this.autoZoom = true;
+      this.zoom = 17;
+      this.recenter();
+      this.applyViewMode();
+    } else {
+      this.navActive = false;
+      this.destLat = null;
+      this.destLon = null;
+      this.routeCoords = null;
+      this.routeDistMeters = 0;
+      this.routeDurSec = 0;
+      try {
+        if (window.localStorage) localStorage.removeItem('maps.lastRoute');
+      } catch (e) {}
+      this.renderMap();
+    }
+    this.updateHud();
+  },
+
   selectOfflineArea: function(area) {
     this.saveSearchHistory(area);
     this.selectedArea = area;
     this.selectedZRange = area.z || [12, 15];
     this.followGps = false;
+    this.navActive = false;
     this.destLat = area.lat;
     this.destLon = area.lon;
     this.fetchRouteToDest(area.lat, area.lon);
@@ -1039,6 +1069,11 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     });
     this.dlModal.find('.maps-modal-start').on('click', function() {
       self.startBatchDownload();
+    });
+
+    this.navBtn.on('click', function(e) {
+      e.stopPropagation();
+      self.toggleNavigation();
     });
 
     this.root.on('mousedown touchstart', function(e) {
@@ -1401,6 +1436,13 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       infoEl.text('').hide();
     }
     this.controlsEl.find('.maps-recenter').toggleClass('active', this.followGps);
+    if (this.navBtn) {
+      if (this.destLat !== null && this.destLon !== null) {
+        this.navBtn.show().toggleClass('navigating', this.navActive).html(this.navActive ? '&#9632; Stop' : '&#9654; Start');
+      } else {
+        this.navBtn.hide();
+      }
+    }
   },
 
   onControllerEvent: function(eventId) {
