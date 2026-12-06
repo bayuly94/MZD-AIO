@@ -333,6 +333,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
             '<button type="button" class="maps-zoom-pill" data-z="8,12">Pulau (Z8-12)</button>' +
             '<button type="button" class="maps-zoom-pill active" data-z="12,15">Kota (Z12-15)</button>' +
             '<button type="button" class="maps-zoom-pill" data-z="14,16">Detail (Z14-16)</button>' +
+            '<button type="button" class="maps-zoom-pill" data-z="16,18">Z16-18</button>' +
           '</div>' +
           '<div class="maps-dl-meta"></div>' +
           '<div class="maps-progress-wrap"><div class="maps-progress-bar"></div></div>' +
