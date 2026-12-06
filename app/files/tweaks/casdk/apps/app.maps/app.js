@@ -31,6 +31,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.usbMount = '/tmp/mnt/sda1';
     this.usbReady = false;
     this.autoCache = true;
+    this.pendingDownloads = 0;
     this.theme = (window.localStorage && localStorage.getItem('maps.theme') === 'dark') ? 'dark' : 'light';
     this.queuedTiles = {};
     this.activeTiles = {};
@@ -108,6 +109,11 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
             self.usbReady = false;
           }
           self.updateHud();
+        } else if (line.indexOf('CACHED:') === 0) {
+          if (self.pendingDownloads > 0) {
+            self.pendingDownloads--;
+          }
+          self.updateHud();
         }
       };
       this.ws.onclose = function() {
@@ -165,6 +171,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var key = theme + '/' + z + '/' + x + '/' + y;
     if (this.queuedTiles[key]) return;
     this.queuedTiles[key] = true;
+    this.pendingDownloads++;
+    this.updateHud();
 
     var dir = this.usbMount + '/maps/' + theme + '/' + z + '/' + x;
     var file = dir + '/' + y + '.png';
@@ -174,32 +182,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       'mkdir -p "' + dir + '" && ' +
       '(curl -fsSL --connect-timeout 4 -A "MZD-Maps/1.0" "' + url + '" -o "' + file + '.tmp" 2>/dev/null || ' +
       'wget -q -T 4 -U "MZD-Maps/1.0" "' + url + '" -O "' + file + '.tmp" 2>/dev/null) && ' +
-      'mv "' + file + '.tmp" "' + file + '" || rm -f "' + file + '.tmp"; fi'
+      'mv "' + file + '.tmp" "' + file + '" || rm -f "' + file + '.tmp"; fi; echo "CACHED:' + key + '"'
     );
-  },
-
-  downloadAreaToUsb: function() {
-    if (!this.usbReady) {
-      this.detectUsbMount();
-      return;
-    }
-    var zMin = Math.max(12, this.zoom - 1);
-    var zMax = Math.min(16, this.zoom + 1);
-    for (var z = zMin; z <= zMax; z++) {
-      var cx = Math.floor(this.lon2tileX(this.centerLon, z));
-      var cy = Math.floor(this.lat2tileY(this.centerLat, z));
-      var maxTile = Math.pow(2, z);
-      for (var dx = -2; dx <= 2; dx++) {
-        for (var dy = -2; dy <= 2; dy++) {
-          var tx = ((cx + dx) % maxTile + maxTile) % maxTile;
-          var ty = cy + dy;
-          if (ty >= 0 && ty < maxTile) {
-            this.cacheTileToUsb(z, tx, ty);
-          }
-        }
-      }
-    }
-    this.hudEl.find('.maps-info').text('Caching Z' + zMin + '-Z' + zMax + ' to USB...');
   },
 
   buildUI: function() {
@@ -217,7 +201,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.controlsEl = $(
       '<div class="maps-controls">' +
         '<button type="button" class="maps-btn maps-theme" title="Toggle Day/Night"></button>' +
-        '<button type="button" class="maps-btn maps-cache" title="Download area to USB">DL</button>' +
         '<button type="button" class="maps-btn maps-recenter">GPS</button>' +
         '<div class="maps-zoom-group">' +
           '<button type="button" class="maps-btn maps-zoom-in">+</button>' +
@@ -241,10 +224,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.controlsEl.find('.maps-theme').on('click', function(e) {
       e.stopPropagation();
       self.toggleTheme();
-    });
-    this.controlsEl.find('.maps-cache').on('click', function(e) {
-      e.stopPropagation();
-      self.downloadAreaToUsb();
     });
     this.controlsEl.find('.maps-recenter').on('click', function(e) {
       e.stopPropagation();
@@ -422,10 +401,11 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   updateHud: function() {
     if (!this.hudEl) return;
     this.hudEl.find('.maps-speed-val').text(this.speed);
-    var infoText = this.usbReady ? ('Z' + this.zoom + ' · USB') : ('Z' + this.zoom);
-    this.hudEl.find('.maps-info').text(infoText);
+    var parts = ['Z' + this.zoom];
+    if (this.usbReady) parts.push('USB');
+    if (this.pendingDownloads > 0) parts.push('Downloading...');
+    this.hudEl.find('.maps-info').text(parts.join(' · '));
     this.controlsEl.find('.maps-recenter').toggleClass('active', this.followGps);
-    this.controlsEl.find('.maps-cache').toggleClass('active', this.usbReady);
   },
 
   onControllerEvent: function(eventId) {
