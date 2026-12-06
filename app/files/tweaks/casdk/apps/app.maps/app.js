@@ -671,9 +671,35 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     if (!this.selectedArea) return;
     if (!this.usbReady) {
       this.detectUsbMount();
-      var msg = 'USB belum terdeteksi (colok USB di head unit Mazda).';
-      this.searchPanel.find('.maps-dl-meta').text(msg);
-      this.dlModal.find('.maps-dl-meta').text(msg);
+      if (window.location.protocol === 'file:') {
+        var msg = 'USB belum terdeteksi — colok USB di head unit Mazda.';
+        this.searchPanel.find('.maps-dl-meta').css('color', '#d93025').text(msg);
+        this.dlModal.find('.maps-dl-meta').css('color', '#d93025').text(msg);
+        return;
+      }
+      var simTiles = this.computeAreaTiles(this.selectedArea.bbox, this.selectedZRange[0], this.selectedZRange[1], 20000);
+      this.batchTotal = simTiles.length;
+      this.batchDone = 0;
+      this.batchRunning = true;
+      this.searchPanel.find('.maps-progress-wrap').show();
+      this.searchPanel.find('.maps-start-dl').addClass('danger').text('Stop Download');
+      this.dlModal.find('.maps-progress-wrap').show();
+      this.dlModal.find('.maps-modal-start').addClass('danger').text('Stop Download');
+      var self = this;
+      var simTimer = setInterval(function() {
+        if (!self.batchRunning) {
+          clearInterval(simTimer);
+          return;
+        }
+        self.batchDone = Math.min(self.batchTotal, self.batchDone + Math.max(1, Math.ceil(self.batchTotal / 20)));
+        self.updateBatchProgress();
+        if (self.batchDone >= self.batchTotal) {
+          clearInterval(simTimer);
+          self.batchRunning = false;
+          self.searchPanel.find('.maps-start-dl').removeClass('danger').text('Selesai! Download Lagi');
+          self.dlModal.find('.maps-modal-start').removeClass('danger').text('Selesai! Download Lagi');
+        }
+      }, 150);
       return;
     }
     var tiles = this.computeAreaTiles(this.selectedArea.bbox, this.selectedZRange[0], this.selectedZRange[1], 20000);

@@ -385,6 +385,11 @@
   color: #ffffff;
 }
 
+[app="app.maps"] .maps-panel-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 [app="app.maps"] .maps-presets {
   display: flex;
   flex-wrap: wrap;
