@@ -106,8 +106,13 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   },
 
   focused: function() {
+    $('#SbStatusBar, .StatusBarCtrl').css('background', 'transparent');
     this.detectUsbMount();
     this.renderMap();
+  },
+
+  sleeping: function() {
+    $('#SbStatusBar, .StatusBarCtrl').css('background', '');
   },
 
   initShellBridge: function() {
