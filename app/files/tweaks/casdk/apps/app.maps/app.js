@@ -40,7 +40,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.selectedZRange = [12, 15];
     this.offlinePlaces = this.PRESETS.slice(0);
     this.autoTheme = true;
-    this.is25D = true;
+    this.is25D = false;
     this.headingUp = true;
     this.theme = this.getAutoTheme();
     this.queuedTiles = {};
@@ -720,7 +720,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var offsetX = Math.round(w / 2 - (centerTileX - baseX) * 256);
     var offsetY = Math.round(h / 2 - (centerTileY - baseY) * 256);
 
-    var pad = self.is25D ? 360 : 0;
+    var pad = (self.is25D || (self.headingUp && self.followGps)) ? 360 : 0;
     var cols = Math.ceil((w + pad * 2) / 256) + 2;
     var rows = Math.ceil((h + pad * 2) / 256) + 2;
     var halfC = Math.floor(cols / 2);
