@@ -56,6 +56,9 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.anchorTheme = null;
     this.ws = null;
     this.dragState = null;
+    this.pinchDist = null;
+    this.lastTapTime = 0;
+    this.lastTapPos = null;
 
     this.buildUI();
     this.applyTheme();
@@ -892,13 +895,51 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     });
 
     this.root.on('mousedown touchstart', function(e) {
-      var pt = e.originalEvent.touches ? e.originalEvent.touches[0] : e;
+      var touches = e.originalEvent.touches;
+      if (touches && touches.length === 2) {
+        self.dragState = null;
+        var dx = touches[1].pageX - touches[0].pageX;
+        var dy = touches[1].pageY - touches[0].pageY;
+        self.pinchDist = Math.sqrt(dx * dx + dy * dy);
+        return;
+      }
+      var pt = touches ? touches[0] : e;
+      if (touches && touches.length === 1) {
+        var now = (new Date()).getTime();
+        if (self.lastTapPos && (now - self.lastTapTime) < 320) {
+          var tdx = pt.pageX - self.lastTapPos.x;
+          var tdy = pt.pageY - self.lastTapPos.y;
+          if ((tdx * tdx + tdy * tdy) < 1225) {
+            self.lastTapTime = 0;
+            self.lastTapPos = null;
+            self.setZoom(self.zoom + 1);
+            return;
+          }
+        }
+        self.lastTapTime = now;
+        self.lastTapPos = { x: pt.pageX, y: pt.pageY };
+      }
       self.dragState = { x: pt.pageX, y: pt.pageY };
     });
 
     this.root.on('mousemove touchmove', function(e) {
+      var touches = e.originalEvent.touches;
+      if (touches && touches.length === 2 && self.pinchDist) {
+        e.preventDefault();
+        var pdx = touches[1].pageX - touches[0].pageX;
+        var pdy = touches[1].pageY - touches[0].pageY;
+        var dist = Math.sqrt(pdx * pdx + pdy * pdy);
+        if (dist / self.pinchDist >= 1.35) {
+          self.pinchDist = dist;
+          self.setZoom(self.zoom + 1);
+        } else if (dist / self.pinchDist <= 0.72) {
+          self.pinchDist = dist;
+          self.setZoom(self.zoom - 1);
+        }
+        return;
+      }
       if (!self.dragState) return;
-      var pt = e.originalEvent.touches ? e.originalEvent.touches[0] : e;
+      var pt = touches ? touches[0] : e;
       var dx = pt.pageX - self.dragState.x;
       var dy = pt.pageY - self.dragState.y;
       if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
@@ -910,6 +951,17 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
     this.root.on('mouseup touchend mouseleave', function() {
       self.dragState = null;
+      self.pinchDist = null;
+    });
+
+    this.root.on('wheel', function(e) {
+      e.preventDefault();
+      var delta = e.originalEvent.deltaY;
+      if (delta < 0) {
+        self.setZoom(self.zoom + 1);
+      } else if (delta > 0) {
+        self.setZoom(self.zoom - 1);
+      }
     });
   },
 
