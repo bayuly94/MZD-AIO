@@ -12,7 +12,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   settings: {
     title: 'Maps',
     statusbar: true,
-    statusbarIcon: true,
+    statusbarIcon: false,
     statusbarTitle: '',
     hasLeftButton: false,
     hasMenuCaret: false,

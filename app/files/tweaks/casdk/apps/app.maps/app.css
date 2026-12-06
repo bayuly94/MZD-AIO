@@ -251,7 +251,7 @@
 [app="app.maps"] .maps-search-fab {
   position: absolute;
   left: 16px;
-  top: 64px;
+  top: 12px;
   z-index: 15;
 }
 
