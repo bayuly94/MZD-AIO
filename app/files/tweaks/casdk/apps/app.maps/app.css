@@ -345,10 +345,49 @@
 }
 
 [app="app.maps"] .maps-result-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 11px 18px;
   font-size: 13px;
   border-bottom: 1px solid #f8f9fa;
   cursor: pointer;
+}
+
+[app="app.maps"] .maps-result-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[app="app.maps"] .maps-history-del {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #5f6368;
+  font-size: 16px;
+  line-height: 26px;
+  text-align: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+[app="app.maps"] .maps-history-del:hover {
+  background: #e8eaed;
+  color: #202124;
+}
+
+[app="app.maps"].maps-dark .maps-history-del {
+  color: #9aa0a6;
+}
+
+[app="app.maps"].maps-dark .maps-history-del:hover {
+  background: #3c4043;
+  color: #e8eaed;
 }
 
 [app="app.maps"] .maps-result-item:hover {

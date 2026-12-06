@@ -38,6 +38,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.batchRunning = false;
     this.selectedArea = null;
     this.selectedZRange = [12, 15];
+    this.searchHistory = this.loadSearchHistory();
     this.offlinePlaces = this.PRESETS.slice(0);
     this.autoTheme = true;
     this.headingUp = true;
@@ -208,6 +209,71 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     { name: 'Surabaya', lat: -7.2575, lon: 112.7521, bbox: [-7.4, -7.15, 112.6, 112.88], z: [12, 15] },
     { name: 'Denpasar / Bali', lat: -8.6705, lon: 115.2126, bbox: [-8.85, -8.06, 114.43, 115.71], z: [10, 14] }
   ],
+
+  loadSearchHistory: function() {
+    try {
+      if (window.localStorage) {
+        var raw = localStorage.getItem('maps.searchHistory');
+        if (raw) {
+          var arr = JSON.parse(raw);
+          if (arr && arr.length) return arr;
+        }
+      }
+    } catch (e) {}
+    return [];
+  },
+
+  saveSearchHistory: function(area) {
+    if (!area || !area.name) return;
+    var list = [];
+    for (var i = 0; i < this.searchHistory.length; i++) {
+      if (this.searchHistory[i].name !== area.name) {
+        list.push(this.searchHistory[i]);
+      }
+    }
+    list.unshift(area);
+    if (list.length > 8) list = list.slice(0, 8);
+    this.searchHistory = list;
+    try {
+      if (window.localStorage) {
+        localStorage.setItem('maps.searchHistory', JSON.stringify(list));
+      }
+    } catch (e) {}
+  },
+
+  removeSearchHistory: function(idx) {
+    this.searchHistory.splice(idx, 1);
+    try {
+      if (window.localStorage) {
+        localStorage.setItem('maps.searchHistory', JSON.stringify(this.searchHistory));
+      }
+    } catch (e) {}
+    this.renderSearchHistory();
+  },
+
+  renderSearchHistory: function() {
+    var self = this;
+    var resEl = this.searchPanel.find('.maps-results');
+    resEl.empty();
+    for (var i = 0; i < this.searchHistory.length; i++) {
+      (function(idx, area) {
+        var row = $('<div class="maps-result-item"></div>');
+        $('<span class="maps-result-text"></span>')
+          .text(area.name)
+          .appendTo(row);
+        $('<button type="button" class="maps-history-del" title="Hapus">&times;</button>')
+          .on('click', function(e) {
+            e.stopPropagation();
+            self.removeSearchHistory(idx);
+          })
+          .appendTo(row);
+        row.on('click', function() {
+          self.selectOfflineArea(area);
+        });
+        resEl.append(row);
+      })(i, this.searchHistory[i]);
+    }
+  },
 
   loadOfflinePlaces: function() {
     var self = this;
@@ -474,6 +540,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   },
 
   selectOfflineArea: function(area) {
+    this.saveSearchHistory(area);
     this.selectedArea = area;
     this.selectedZRange = area.z || [12, 15];
     this.followGps = false;
@@ -611,6 +678,9 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.searchFab.on('click', function(e) {
       e.stopPropagation();
       self.searchPanel.addClass('open');
+      if (!self.searchPanel.find('.maps-search-input').val()) {
+        self.renderSearchHistory();
+      }
     });
     this.searchPanel.on('mousedown touchstart', function(e) {
       e.stopPropagation();
@@ -624,6 +694,10 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.searchPanel.find('.maps-search-input').on('keydown', function(e) {
       if (e.which === 13) {
         self.searchLocation($(this).val());
+      }
+    }).on('input', function() {
+      if (!$(this).val()) {
+        self.renderSearchHistory();
       }
     });
     this.searchPanel.find('.maps-chip').on('click', function() {
