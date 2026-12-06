@@ -28,6 +28,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.destLat = null;
     this.destLon = null;
     this.heading = 0;
+    this.targetHeading = 0;
     this.speed = 0;
     this.followGps = true;
     this.usbMount = '/tmp/mnt/sda1';
@@ -74,32 +75,50 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.subscribe(VehicleData.gps.latitude, function(value) {
       var lat = parseFloat(value);
       if (!isNaN(lat) && lat !== 0) {
-        self.gpsLat = lat;
-        if (self.followGps) {
+        if (self.gpsLat === null) {
           self.centerLat = lat;
         }
-        self.renderMap();
+        self.gpsLat = lat;
       }
     });
 
     this.subscribe(VehicleData.gps.longitude, function(value) {
       var lon = parseFloat(value);
       if (!isNaN(lon) && lon !== 0) {
-        self.gpsLon = lon;
-        if (self.followGps) {
+        if (self.gpsLon === null) {
           self.centerLon = lon;
         }
-        self.renderMap();
+        self.gpsLon = lon;
       }
     });
 
     this.subscribe(VehicleData.gps.heading, function(value) {
       var h = parseFloat(value);
       if (!isNaN(h)) {
-        self.heading = h;
-        self.updateMarker();
+        self.targetHeading = h;
       }
     });
+
+    setInterval(function() {
+      var changed = false;
+      if (self.followGps && self.gpsLat !== null && self.gpsLon !== null) {
+        var dLat = self.gpsLat - self.centerLat;
+        var dLon = self.gpsLon - self.centerLon;
+        if (Math.abs(dLat) > 1e-7 || Math.abs(dLon) > 1e-7) {
+          self.centerLat += dLat * 0.28;
+          self.centerLon += dLon * 0.28;
+          changed = true;
+        }
+      }
+      var dHead = ((self.targetHeading - self.heading + 540) % 360) - 180;
+      if (Math.abs(dHead) > 0.1) {
+        self.heading = (self.heading + dHead * 0.28 + 360) % 360;
+        changed = true;
+      }
+      if (changed) {
+        self.renderMap();
+      }
+    }, 50);
 
     this.subscribe(VehicleData.vehicle.speed, function(value) {
       var s = parseFloat(value);
