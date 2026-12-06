@@ -546,7 +546,10 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.followGps = false;
     this.centerLat = area.lat;
     this.centerLon = area.lon;
-    this.setZoom(Math.min(18, Math.max(8, this.selectedZRange[0] + 1)));
+    this.zoom = Math.min(18, Math.max(12, this.selectedZRange[1]));
+    this.updateViewTransform();
+    this.renderMap();
+    this.searchPanel.removeClass('open');
 
     this.searchPanel.find('.maps-dl-box').addClass('visible');
     this.searchPanel.find('.maps-dl-title').text(area.name);
