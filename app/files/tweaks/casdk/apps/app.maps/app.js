@@ -34,6 +34,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.autoZoom = true;
     this.autoLaunched = false;
     this.lastAutoZoomTs = 0;
+    this.lastRerouteTs = 0;
     this.routeCoords = null;
     this.routeDistMeters = 0;
     this.routeDurSec = 0;
@@ -106,6 +107,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
           self.centerLon = lon;
         }
         self.gpsLon = lon;
+        self.checkReroute();
       }
     });
 
@@ -683,7 +685,27 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     } catch (e) {}
   },
 
+  checkReroute: function() {
+    if (!this.navActive || this.destLat === null || this.destLon === null) return;
+    if (this.gpsLat === null || this.gpsLon === null) return;
+    if (!this.routeCoords || this.routeCoords.length < 2) return;
+    var now = (new Date()).getTime();
+    if (now - this.lastRerouteTs < 8000) return;
+
+    var minKm = 99999;
+    var step = Math.max(1, Math.floor(this.routeCoords.length / 80));
+    for (var i = 0; i < this.routeCoords.length; i += step) {
+      var d = this.calcDistanceKm(this.gpsLat, this.gpsLon, this.routeCoords[i][1], this.routeCoords[i][0]);
+      if (d < minKm) minKm = d;
+    }
+    if (minKm > 0.08) {
+      this.lastRerouteTs = now;
+      this.fetchRouteToDest(this.destLat, this.destLon);
+    }
+  },
+
   fetchRouteToDest: function(destLat, destLon) {
+    this.lastRerouteTs = (new Date()).getTime();
     var self = this;
     var startLat = (this.gpsLat !== null) ? this.gpsLat : this.centerLat;
     var startLon = (this.gpsLon !== null) ? this.gpsLon : this.centerLon;
