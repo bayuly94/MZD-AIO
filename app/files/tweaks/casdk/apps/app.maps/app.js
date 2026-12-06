@@ -40,6 +40,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.batchRunning = false;
     this.selectedArea = null;
     this.selectedZRange = [12, 15];
+    this.selectedRadiusKm = 5;
     this.searchHistory = this.loadSearchHistory();
     this.offlinePlaces = this.PRESETS.slice(0);
     this.autoTheme = true;
@@ -193,6 +194,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   MOON_ICON: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
   GPS_ICON: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
   SEARCH_ICON: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>',
+  DL_ICON: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
   ROTATE_ICON: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 16 12 12 10 8 12 12 3"/><polygon points="12 21 16 12 12 14 8 12 12 21" opacity="0.4"/></svg>',
 
   PRESETS: [
@@ -447,6 +449,37 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       '<button type="button" class="maps-btn maps-search-fab" title="Search & Offline Maps">' + this.SEARCH_ICON + '</button>'
     ).appendTo(this.root);
 
+    this.dlFab = $(
+      '<button type="button" class="maps-btn maps-dl-fab" title="Download Area Offline">' + this.DL_ICON + '</button>'
+    ).appendTo(this.root);
+
+    this.dlModal = $(
+      '<div class="maps-dl-modal">' +
+        '<div class="maps-dl-modal-head">' +
+          '<span>Download Peta Offline</span>' +
+          '<button type="button" class="maps-panel-btn secondary maps-dl-close">&times;</button>' +
+        '</div>' +
+        '<div class="maps-dl-label">Pilih Radius dari Pusat Peta:</div>' +
+        '<div class="maps-zoom-pills maps-radius-pills">' +
+          '<button type="button" class="maps-zoom-pill" data-r="2">2 km</button>' +
+          '<button type="button" class="maps-zoom-pill active" data-r="5">5 km</button>' +
+          '<button type="button" class="maps-zoom-pill" data-r="15">15 km</button>' +
+          '<button type="button" class="maps-zoom-pill" data-r="30">30 km</button>' +
+        '</div>' +
+        '<div class="maps-dl-label">Pilih Detail Zoom:</div>' +
+        '<div class="maps-zoom-pills maps-modal-zoom-pills">' +
+          '<button type="button" class="maps-zoom-pill active" data-z="12,15">Z12-15</button>' +
+          '<button type="button" class="maps-zoom-pill" data-z="14,16">Z14-16</button>' +
+          '<button type="button" class="maps-zoom-pill" data-z="16,18">Z16-18</button>' +
+        '</div>' +
+        '<div class="maps-dl-meta"></div>' +
+        '<div class="maps-progress-wrap"><div class="maps-progress-bar"></div></div>' +
+        '<div class="maps-dl-actions">' +
+          '<button type="button" class="maps-panel-btn maps-modal-start" style="flex:1">Download ke USB</button>' +
+        '</div>' +
+      '</div>'
+    ).appendTo(this.root);
+
     var presetHtml = '';
     for (var i = 0; i < Math.min(4, this.PRESETS.length); i++) {
       presetHtml += '<button type="button" class="maps-chip" data-idx="' + i + '">' + this.PRESETS[i].name + '</button>';
@@ -593,14 +626,38 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     return tiles;
   },
 
+  openRadiusDialog: function() {
+    this.updateRadiusArea();
+    this.dlModal.addClass('open');
+  },
+
+  updateRadiusArea: function() {
+    var lat = (this.destLat !== null) ? this.destLat : this.centerLat;
+    var lon = (this.destLon !== null) ? this.destLon : this.centerLon;
+    var r = this.selectedRadiusKm || 5;
+    var dLat = r / 111.0;
+    var dLon = r / (111.0 * Math.cos(lat * Math.PI / 180));
+    this.selectedArea = {
+      name: 'Radius ' + r + ' km',
+      lat: lat,
+      lon: lon,
+      bbox: [lat - dLat, lat + dLat, lon - dLon, lon + dLon],
+      z: this.selectedZRange
+    };
+    this.updateTileEstimate();
+  },
+
   updateTileEstimate: function() {
     if (!this.selectedArea) return;
     var tiles = this.computeAreaTiles(this.selectedArea.bbox, this.selectedZRange[0], this.selectedZRange[1], 20001);
     var count = tiles.length;
     var mb = Math.max(1, Math.round((count * 12) / 1024));
-    var warn = count > 20000 ? ' (terlalu besar, pilih zoom lebih rendah)' : '';
-    this.searchPanel.find('.maps-dl-meta').text('Estimasi: ~' + (count > 20000 ? '20.000+' : count) + ' tile (~' + mb + ' MB)' + warn);
+    var warn = count > 20000 ? ' (terlalu besar, perkecil radius/zoom)' : '';
+    var text = 'Estimasi: ~' + (count > 20000 ? '20.000+' : count) + ' tile (~' + mb + ' MB)' + warn;
+    this.searchPanel.find('.maps-dl-meta').text(text);
     this.searchPanel.find('.maps-start-dl').prop('disabled', count > 20000);
+    this.dlModal.find('.maps-dl-meta').text(text);
+    this.dlModal.find('.maps-modal-start').prop('disabled', count > 20000);
   },
 
   startBatchDownload: function() {
@@ -608,12 +665,15 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       this.batchRunning = false;
       this.batchQueue = [];
       this.searchPanel.find('.maps-start-dl').removeClass('danger').text('Download ke USB');
+      this.dlModal.find('.maps-modal-start').removeClass('danger').text('Download ke USB');
       return;
     }
     if (!this.selectedArea) return;
     if (!this.usbReady) {
       this.detectUsbMount();
-      this.searchPanel.find('.maps-dl-meta').text('USB belum terdeteksi (colok USB di head unit Mazda).');
+      var msg = 'USB belum terdeteksi (colok USB di head unit Mazda).';
+      this.searchPanel.find('.maps-dl-meta').text(msg);
+      this.dlModal.find('.maps-dl-meta').text(msg);
       return;
     }
     var tiles = this.computeAreaTiles(this.selectedArea.bbox, this.selectedZRange[0], this.selectedZRange[1], 20000);
@@ -623,6 +683,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.batchRunning = true;
     this.searchPanel.find('.maps-progress-wrap').show();
     this.searchPanel.find('.maps-start-dl').addClass('danger').text('Stop Download');
+    this.dlModal.find('.maps-progress-wrap').show();
+    this.dlModal.find('.maps-modal-start').addClass('danger').text('Stop Download');
     this.updateBatchProgress();
     for (var i = 0; i < 4; i++) {
       this.pumpBatchQueue();
@@ -635,6 +697,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       if (this.batchDone >= this.batchTotal) {
         this.batchRunning = false;
         this.searchPanel.find('.maps-start-dl').removeClass('danger').text('Selesai! Download Lagi');
+        this.dlModal.find('.maps-modal-start').removeClass('danger').text('Selesai! Download Lagi');
       }
       return;
     }
@@ -646,6 +709,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var pct = this.batchTotal > 0 ? Math.min(100, Math.round((this.batchDone / this.batchTotal) * 100)) : 0;
     this.searchPanel.find('.maps-progress-bar').css('width', pct + '%');
     this.searchPanel.find('.maps-dl-meta').text('Mengunduh: ' + this.batchDone + ' / ' + this.batchTotal + ' (' + pct + '%)');
+    this.dlModal.find('.maps-progress-bar').css('width', pct + '%');
+    this.dlModal.find('.maps-dl-meta').text('Mengunduh: ' + this.batchDone + ' / ' + this.batchTotal + ' (' + pct + '%)');
   },
 
   bindEvents: function() {
@@ -727,6 +792,33 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       self.updateTileEstimate();
     });
     this.searchPanel.find('.maps-start-dl').on('click', function() {
+      self.startBatchDownload();
+    });
+
+    this.dlFab.on('click', function(e) {
+      e.stopPropagation();
+      self.openRadiusDialog();
+    });
+    this.dlModal.on('mousedown touchstart', function(e) {
+      e.stopPropagation();
+    });
+    this.dlModal.find('.maps-dl-close').on('click', function() {
+      self.dlModal.removeClass('open');
+    });
+    this.dlModal.find('.maps-radius-pills .maps-zoom-pill').on('click', function() {
+      self.selectedRadiusKm = parseInt($(this).attr('data-r'), 10);
+      self.dlModal.find('.maps-radius-pills .maps-zoom-pill').removeClass('active');
+      $(this).addClass('active');
+      self.updateRadiusArea();
+    });
+    this.dlModal.find('.maps-modal-zoom-pills .maps-zoom-pill').on('click', function() {
+      var parts = $(this).attr('data-z').split(',');
+      self.selectedZRange = [parseInt(parts[0], 10), parseInt(parts[1], 10)];
+      self.dlModal.find('.maps-modal-zoom-pills .maps-zoom-pill').removeClass('active');
+      $(this).addClass('active');
+      self.updateRadiusArea();
+    });
+    this.dlModal.find('.maps-modal-start').on('click', function() {
       self.startBatchDownload();
     });
 

@@ -265,6 +265,62 @@
   z-index: 15;
 }
 
+[app="app.maps"] .maps-dl-fab {
+  position: absolute;
+  left: 66px;
+  top: 12px;
+  z-index: 15;
+}
+
+[app="app.maps"] .maps-dl-modal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 380px;
+  background: #ffffff;
+  color: #202124;
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  z-index: 25;
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+}
+
+[app="app.maps"] .maps-dl-modal.open {
+  display: flex;
+}
+
+[app="app.maps"] .maps-dl-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+[app="app.maps"] .maps-dl-label {
+  font-size: 12px;
+  color: #5f6368;
+  margin-bottom: -6px;
+}
+
+[app="app.maps"] .maps-dl-actions {
+  display: flex;
+  gap: 8px;
+}
+
+[app="app.maps"].maps-dark .maps-dl-modal {
+  background: #202124;
+  color: #e8eaed;
+}
+
+[app="app.maps"].maps-dark .maps-dl-label {
+  color: #9aa0a6;
+}
+
 [app="app.maps"] .maps-search-panel {
   position: absolute;
   left: 0;
