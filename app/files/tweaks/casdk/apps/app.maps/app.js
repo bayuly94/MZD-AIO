@@ -40,7 +40,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.selectedZRange = [12, 15];
     this.offlinePlaces = this.PRESETS.slice(0);
     this.autoTheme = true;
-    this.is25D = false;
     this.headingUp = true;
     this.theme = this.getAutoTheme();
     this.queuedTiles = {};
@@ -259,20 +258,10 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   },
 
   applyViewMode: function() {
-    if (this.canvas) {
-      this.canvas.toggleClass('maps-25d', this.is25D);
-    }
     if (this.controlsEl) {
-      this.controlsEl.find('.maps-viewmode').text(this.is25D ? '2.5D' : '2D').toggleClass('active', this.is25D);
       this.controlsEl.find('.maps-rotate').toggleClass('active', this.headingUp);
     }
     this.updateViewTransform();
-  },
-
-  toggleViewMode: function() {
-    this.is25D = !this.is25D;
-    this.applyViewMode();
-    this.renderMap();
   },
 
   toggleHeadingUp: function() {
@@ -283,9 +272,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   updateViewTransform: function() {
     if (!this.tileLayer) return;
     var rot = (this.headingUp && this.followGps) ? -Math.round(this.heading) : 0;
-    if (this.is25D) {
-      this.tileLayer.css('transform', 'perspective(620px) rotateX(46deg) rotateZ(' + rot + 'deg) scale(1.42)');
-    } else if (rot !== 0) {
+    if (rot !== 0) {
       this.tileLayer.css('transform', 'rotate(' + rot + 'deg) scale(1.25)');
     } else {
       this.tileLayer.css('transform', 'none');
@@ -331,7 +318,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   buildUI: function() {
     this.root = $('<div class="maps-container"></div>').appendTo(this.canvas);
     this.tileLayer = $('<div class="maps-tiles"></div>').appendTo(this.root);
-    $('<div class="maps-horizon"></div>').appendTo(this.root);
     this.markerEl = $('<div class="maps-marker"><div class="maps-marker-halo"></div><div class="maps-marker-arrow"></div><div class="maps-marker-dot"></div></div>').appendTo(this.root);
 
     this.hudEl = $(
@@ -344,7 +330,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.controlsEl = $(
       '<div class="maps-controls">' +
         '<button type="button" class="maps-btn maps-rotate" title="Toggle Heading-Up / North-Up">' + this.ROTATE_ICON + '</button>' +
-        '<button type="button" class="maps-btn maps-viewmode" title="Toggle 2D/2.5D">2.5D</button>' +
         '<button type="button" class="maps-btn maps-theme" title="Toggle Day/Night"></button>' +
         '<button type="button" class="maps-btn maps-recenter" title="Center on GPS">' + this.GPS_ICON + '</button>' +
         '<div class="maps-zoom-group">' +
@@ -578,10 +563,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       e.stopPropagation();
       self.toggleHeadingUp();
     });
-    this.controlsEl.find('.maps-viewmode').on('click', function(e) {
-      e.stopPropagation();
-      self.toggleViewMode();
-    });
     this.controlsEl.find('.maps-theme').on('click', function(e) {
       e.stopPropagation();
       self.toggleTheme();
@@ -720,7 +701,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var offsetX = Math.round(w / 2 - (centerTileX - baseX) * 256);
     var offsetY = Math.round(h / 2 - (centerTileY - baseY) * 256);
 
-    var pad = (self.is25D || (self.headingUp && self.followGps)) ? 360 : 0;
+    var pad = (self.headingUp && self.followGps) ? 260 : 0;
     var cols = Math.ceil((w + pad * 2) / 256) + 2;
     var rows = Math.ceil((h + pad * 2) / 256) + 2;
     var halfC = Math.floor(cols / 2);
@@ -826,11 +807,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
     if (rotateMap) {
       var rot = -Math.round(this.heading);
-      if (this.is25D) {
-        this.tileLayer.css('transform', 'perspective(620px) rotateX(46deg) rotateZ(' + rot + 'deg) scale(1.42)');
-      } else {
-        this.tileLayer.css('transform', 'rotate(' + rot + 'deg) scale(1.25)');
-      }
+      this.tileLayer.css('transform', 'rotate(' + rot + 'deg) scale(1.25)');
       if (this.controlsEl) {
         this.controlsEl.find('.maps-rotate svg').css('transform', 'rotate(' + rot + 'deg)');
       }
