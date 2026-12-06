@@ -31,6 +31,12 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.targetHeading = 0;
     this.speed = 0;
     this.followGps = true;
+    this.autoZoom = true;
+    this.lastAutoZoomTs = 0;
+    this.routeCoords = null;
+    this.routeDistMeters = 0;
+    this.routeDurSec = 0;
+    this.routeMode = false;
     this.usbMount = '/tmp/mnt/sda1';
     this.usbReady = false;
     this.autoCache = true;
@@ -61,6 +67,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.lastTapPos = null;
 
     this.buildUI();
+    this.restoreLastRoute();
     this.applyTheme();
     this.applyViewMode();
     this.bindEvents();
@@ -141,6 +148,20 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       var s = parseFloat(value);
       if (!isNaN(s)) {
         self.speed = Math.round(s);
+        if (self.autoZoom && self.followGps) {
+          var nowTs = (new Date()).getTime();
+          if (nowTs - self.lastAutoZoomTs > 8000) {
+            var targetZ = self.zoom;
+            if (self.speed > 60) targetZ = 15;
+            else if (self.speed >= 30) targetZ = 16;
+            else if (self.speed > 5) targetZ = 17;
+            if (targetZ !== self.zoom) {
+              self.lastAutoZoomTs = nowTs;
+              self.zoom = targetZ;
+              self.renderMap();
+            }
+          }
+        }
         self.updateHud();
       }
     });
@@ -458,6 +479,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   buildUI: function() {
     this.root = $('<div class="maps-container"></div>').appendTo(this.canvas);
     this.tileLayer = $('<div class="maps-tiles"></div>').appendTo(this.root);
+    this.routeCanvas = $('<canvas class="maps-route-canvas" width="800" height="480"></canvas>').appendTo(this.root);
     this.markerEl = $('<div class="maps-marker"><div class="maps-marker-halo"></div><div class="maps-marker-arrow"></div><div class="maps-marker-dot"></div></div>').appendTo(this.root);
     this.destEl = $(
       '<div class="maps-dest-marker">' +
@@ -507,6 +529,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
         '</div>' +
         '<div class="maps-dl-label">Pilih Radius dari Pusat Peta:</div>' +
         '<div class="maps-zoom-pills maps-radius-pills">' +
+          '<button type="button" class="maps-zoom-pill" data-r="route">Rute</button>' +
           '<button type="button" class="maps-zoom-pill" data-r="2">2 km</button>' +
           '<button type="button" class="maps-zoom-pill active" data-r="5">5 km</button>' +
           '<button type="button" class="maps-zoom-pill" data-r="15">15 km</button>' +
@@ -628,6 +651,78 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     });
   },
 
+  restoreLastRoute: function() {
+    try {
+      if (!window.localStorage) return;
+      var raw = localStorage.getItem('maps.lastRoute');
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (data && data.coords && data.coords.length) {
+        this.routeCoords = data.coords;
+        this.routeDistMeters = data.dist || 0;
+        this.routeDurSec = data.dur || 0;
+        this.destLat = data.destLat;
+        this.destLon = data.destLon;
+      }
+    } catch (e) {}
+  },
+
+  fetchRouteToDest: function(destLat, destLon) {
+    var self = this;
+    var startLat = (this.gpsLat !== null) ? this.gpsLat : this.centerLat;
+    var startLon = (this.gpsLon !== null) ? this.gpsLon : this.centerLon;
+    if (startLat === null || startLon === null) return;
+    var url = 'https://router.project-osrm.org/route/v1/driving/' +
+      startLon + ',' + startLat + ';' + destLon + ',' + destLat +
+      '?overview=full&geometries=geojson';
+    $.ajax({
+      url: url,
+      dataType: 'json',
+      timeout: 8000,
+      success: function(res) {
+        if (res && res.routes && res.routes.length && res.routes[0].geometry) {
+          var r = res.routes[0];
+          self.routeCoords = r.geometry.coordinates;
+          self.routeDistMeters = r.distance || 0;
+          self.routeDurSec = r.duration || 0;
+          try {
+            if (window.localStorage) {
+              localStorage.setItem('maps.lastRoute', JSON.stringify({
+                coords: self.routeCoords,
+                dist: self.routeDistMeters,
+                dur: self.routeDurSec,
+                destLat: destLat,
+                destLon: destLon
+              }));
+            }
+          } catch (e) {}
+          self.updateMarker();
+          self.updateHud();
+        }
+      }
+    });
+  },
+
+  calcDistanceKm: function(lat1, lon1, lat2, lon2) {
+    var R = 6371;
+    var dLat = (lat2 - lat1) * Math.PI / 180;
+    var dLon = (lon2 - lon1) * Math.PI / 180;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  },
+
+  calcBearingLabel: function(lat1, lon1, lat2, lon2) {
+    var dLon = (lon2 - lon1) * Math.PI / 180;
+    var y = Math.sin(dLon) * Math.cos(lat2 * Math.PI / 180);
+    var x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+      Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos(dLon);
+    var brng = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    var dirs = ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'];
+    return dirs[Math.round(brng / 45) % 8];
+  },
+
   selectOfflineArea: function(area) {
     this.saveSearchHistory(area);
     this.selectedArea = area;
@@ -635,6 +730,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.followGps = false;
     this.destLat = area.lat;
     this.destLon = area.lon;
+    this.fetchRouteToDest(area.lat, area.lon);
     this.centerLat = area.lat;
     this.centerLon = area.lon;
     this.zoom = Math.min(18, Math.max(12, this.selectedZRange[1]));
@@ -672,12 +768,44 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     return tiles;
   },
 
+  computeRouteTiles: function(coords, zMin, zMax, maxLimit) {
+    var tiles = [];
+    var seen = {};
+    for (var z = zMin; z <= zMax; z++) {
+      var maxT = Math.pow(2, z) - 1;
+      for (var i = 0; i < coords.length; i += 2) {
+        var cx = Math.floor(this.lon2tileX(coords[i][0], z));
+        var cy = Math.floor(this.lat2tileY(coords[i][1], z));
+        for (var dx = -1; dx <= 1; dx++) {
+          for (var dy = -1; dy <= 1; dy++) {
+            var tx = cx + dx;
+            var ty = cy + dy;
+            if (tx < 0 || tx > maxT || ty < 0 || ty > maxT) continue;
+            var k = z + '/' + tx + '/' + ty;
+            if (!seen[k]) {
+              seen[k] = true;
+              tiles.push([z, tx, ty]);
+              if (maxLimit && tiles.length >= maxLimit) return tiles;
+            }
+          }
+        }
+      }
+    }
+    return tiles;
+  },
+
   openRadiusDialog: function() {
+    this.dlModal.find('.maps-radius-pills [data-r="route"]').toggle(!!(this.routeCoords && this.routeCoords.length));
     this.updateRadiusArea();
     this.dlModal.addClass('open');
   },
 
   updateRadiusArea: function() {
+    if (this.routeMode && this.routeCoords && this.routeCoords.length) {
+      this.selectedArea = { name: 'Koridor Rute', isRoute: true };
+      this.updateTileEstimate();
+      return;
+    }
     var lat = (this.destLat !== null) ? this.destLat : this.centerLat;
     var lon = (this.destLon !== null) ? this.destLon : this.centerLon;
     var r = this.selectedRadiusKm || 5;
@@ -695,14 +823,16 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
   updateTileEstimate: function() {
     if (!this.selectedArea) return;
-    var tiles = this.computeAreaTiles(this.selectedArea.bbox, this.selectedZRange[0], this.selectedZRange[1], 20001);
+    var tiles = (this.selectedArea.isRoute && this.routeCoords)
+      ? this.computeRouteTiles(this.routeCoords, this.selectedZRange[0], this.selectedZRange[1], 20001)
+      : this.computeAreaTiles(this.selectedArea.bbox, this.selectedZRange[0], this.selectedZRange[1], 20001);
     var count = tiles.length;
     var mb = Math.max(1, Math.round((count * 12) / 1024));
     var warn = count > 20000 ? ' (terlalu besar, perkecil radius/zoom)' : '';
     var text = 'Estimasi: ~' + (count > 20000 ? '20.000+' : count) + ' tile (~' + mb + ' MB)' + warn;
-    this.searchPanel.find('.maps-dl-meta').text(text);
+    this.searchPanel.find('.maps-dl-meta').css('color', '').text(text);
     this.searchPanel.find('.maps-start-dl').prop('disabled', count > 20000);
-    this.dlModal.find('.maps-dl-meta').text(text);
+    this.dlModal.find('.maps-dl-meta').css('color', '').text(text);
     this.dlModal.find('.maps-modal-start').prop('disabled', count > 20000);
   },
 
@@ -715,6 +845,9 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       return;
     }
     if (!this.selectedArea) return;
+    var getTiles = (this.selectedArea.isRoute && this.routeCoords)
+      ? this.computeRouteTiles(this.routeCoords, this.selectedZRange[0], this.selectedZRange[1], 20000)
+      : this.computeAreaTiles(this.selectedArea.bbox, this.selectedZRange[0], this.selectedZRange[1], 20000);
     if (!this.usbReady) {
       this.detectUsbMount();
       if (window.location.protocol === 'file:') {
@@ -723,8 +856,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
         this.dlModal.find('.maps-dl-meta').css('color', '#d93025').text(msg);
         return;
       }
-      var simTiles = this.computeAreaTiles(this.selectedArea.bbox, this.selectedZRange[0], this.selectedZRange[1], 20000);
-      this.batchTotal = simTiles.length;
+      this.batchTotal = getTiles.length;
       this.batchDone = 0;
       this.batchRunning = true;
       this.searchPanel.find('.maps-progress-wrap').show();
@@ -748,9 +880,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       }, 150);
       return;
     }
-    var tiles = this.computeAreaTiles(this.selectedArea.bbox, this.selectedZRange[0], this.selectedZRange[1], 20000);
-    this.batchQueue = tiles;
-    this.batchTotal = tiles.length;
+    this.batchQueue = getTiles;
+    this.batchTotal = getTiles.length;
     this.batchDone = 0;
     this.batchRunning = true;
     this.searchPanel.find('.maps-progress-wrap').show();
@@ -878,7 +1009,13 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       self.dlModal.removeClass('open');
     });
     this.dlModal.find('.maps-radius-pills .maps-zoom-pill').on('click', function() {
-      self.selectedRadiusKm = parseInt($(this).attr('data-r'), 10);
+      var val = $(this).attr('data-r');
+      if (val === 'route') {
+        self.routeMode = true;
+      } else {
+        self.routeMode = false;
+        self.selectedRadiusKm = parseInt(val, 10);
+      }
       self.dlModal.find('.maps-radius-pills .maps-zoom-pill').removeClass('active');
       $(this).addClass('active');
       self.updateRadiusArea();
@@ -983,9 +1120,12 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
   },
 
-  setZoom: function(z) {
+  setZoom: function(z, fromAuto) {
     if (z < 4) z = 4;
     if (z > 18) z = 18;
+    if (!fromAuto) {
+      this.autoZoom = false;
+    }
     if (z !== this.zoom) {
       this.zoom = z;
       this.renderMap();
@@ -1011,6 +1151,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
   recenter: function() {
     this.followGps = true;
+    this.autoZoom = true;
     if (this.gpsLat !== null && this.gpsLon !== null) {
       this.centerLat = this.gpsLat;
       this.centerLon = this.gpsLon;
@@ -1166,6 +1307,40 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       transform: 'translate(-50%, -50%) rotate(' + markerRot + 'deg)'
     });
 
+    if (this.routeCanvas && this.routeCanvas[0]) {
+      var cvs = this.routeCanvas[0];
+      if (cvs.width !== w || cvs.height !== h) {
+        cvs.width = w;
+        cvs.height = h;
+      }
+      var ctx = cvs.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+      if (this.routeCoords && this.routeCoords.length > 1) {
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        if (rot !== 0) {
+          ctx.rotate(rot * Math.PI / 180);
+          ctx.scale(scaleFactor, scaleFactor);
+        }
+        ctx.beginPath();
+        for (var ri = 0; ri < this.routeCoords.length; ri++) {
+          var ptX = (this.lon2tileX(this.routeCoords[ri][0], this.zoom) - cX) * 256;
+          var ptY = (this.lat2tileY(this.routeCoords[ri][1], this.zoom) - cY) * 256;
+          if (ri === 0) ctx.moveTo(ptX, ptY);
+          else ctx.lineTo(ptX, ptY);
+        }
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#1967d2';
+        ctx.lineWidth = 7 / scaleFactor;
+        ctx.stroke();
+        ctx.strokeStyle = '#4285f4';
+        ctx.lineWidth = 4.5 / scaleFactor;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     if (this.destEl) {
       if (this.destLat !== null && this.destLon !== null) {
         var dX = this.lon2tileX(this.destLon, this.zoom);
@@ -1195,6 +1370,18 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     if (!this.hudEl) return;
     this.hudEl.find('.maps-speed-val').text(this.speed);
     var parts = [];
+    if (this.destLat !== null && this.destLon !== null) {
+      var curLat = (this.gpsLat !== null) ? this.gpsLat : this.centerLat;
+      var curLon = (this.gpsLon !== null) ? this.gpsLon : this.centerLon;
+      var distKm = this.calcDistanceKm(curLat, curLon, this.destLat, this.destLon);
+      var dir = this.calcBearingLabel(curLat, curLon, this.destLat, this.destLon);
+      if (this.routeDurSec > 0) {
+        var mins = Math.max(1, Math.round(this.routeDurSec / 60));
+        parts.push(distKm.toFixed(1) + ' km · ' + mins + ' mnt · ' + dir);
+      } else {
+        parts.push(distKm.toFixed(1) + ' km · ' + dir);
+      }
+    }
     if (this.usbReady) parts.push('USB');
     if (this.pendingDownloads > 0) parts.push('Downloading...');
     var infoEl = this.hudEl.find('.maps-info');
@@ -1216,6 +1403,17 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
         break;
       case 'selectStart':
         this.recenter();
+        break;
+      case 'selectHold':
+        this.toggleTheme();
+        break;
+      case 'upHold':
+        if (this.searchPanel.hasClass('open')) {
+          this.searchPanel.removeClass('open');
+        } else {
+          this.searchPanel.addClass('open');
+          this.renderSearchHistory();
+        }
         break;
       case 'upStart':
         this.panByPixels(0, -100);
