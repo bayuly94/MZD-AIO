@@ -693,16 +693,41 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
         (function(tileKey, tileZ, tileX, tileY, leftPx, topPx) {
           var remoteUrl = self.getTileUrl(tileZ, tileX, tileY);
-          var img = $('<img class="maps-tile" alt="" />')
-            .css({ left: leftPx + 'px', top: topPx + 'px' });
+          var wrap = $('<div class="maps-tile-wrap"></div>').css({ left: leftPx + 'px', top: topPx + 'px' });
+          var img = $('<img class="maps-tile" alt="" />').css({ left: '0px', top: '0px' });
+          wrap.append(img);
+
+          function tryOverzoom(parentZ) {
+            var minZ = Math.max(8, tileZ - 6);
+            if (!self.usbReady || parentZ < minZ) return;
+            var scale = Math.pow(2, tileZ - parentZ);
+            var px = Math.floor(tileX / scale);
+            var py = Math.floor(tileY / scale);
+            var subX = tileX - px * scale;
+            var subY = tileY - py * scale;
+            img.off('error').on('error', function() {
+              tryOverzoom(parentZ - 1);
+            });
+            img.css({
+              width: (256 * scale) + 'px',
+              height: (256 * scale) + 'px',
+              left: (-subX * 256) + 'px',
+              top: (-subY * 256) + 'px'
+            });
+            img.attr('src', 'file://' + self.usbMount + '/maps/tiles/' + parentZ + '/' + px + '/' + py + '.png');
+          }
 
           if (self.usbReady) {
             var localUrl = 'file://' + self.usbMount + '/maps/tiles/' + tileZ + '/' + tileX + '/' + tileY + '.png';
             img.on('error', function() {
-              if (this.getAttribute('data-fallback') !== '1') {
+              var step = this.getAttribute('data-fallback') || '0';
+              if (step === '0') {
                 this.setAttribute('data-fallback', '1');
                 this.src = remoteUrl;
                 self.cacheTileToUsb(tileZ, tileX, tileY);
+              } else if (step === '1') {
+                this.setAttribute('data-fallback', '2');
+                tryOverzoom(tileZ - 1);
               }
             });
             img.attr('src', localUrl);
@@ -710,8 +735,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
             img.attr('src', remoteUrl);
           }
 
-          self.activeTiles[tileKey] = img;
-          self.tileLayer.append(img);
+          self.activeTiles[tileKey] = wrap;
+          self.tileLayer.append(wrap);
         })(key, z, tx, ty, px, py);
       }
     }
