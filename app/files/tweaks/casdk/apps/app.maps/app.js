@@ -41,8 +41,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.offlinePlaces = this.PRESETS.slice(0);
     this.autoTheme = true;
     this.headingUp = true;
-    this.manualAngle = null;
-    this.touchRotStart = null;
     this.theme = this.getAutoTheme();
     this.queuedTiles = {};
     this.activeTiles = {};
@@ -267,24 +265,12 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   },
 
   toggleHeadingUp: function() {
-    this.manualAngle = null;
     this.headingUp = !this.headingUp;
     this.applyViewMode();
     this.renderMap();
   },
 
-  rotateBy: function(deltaDeg) {
-    var base = (this.manualAngle !== null)
-      ? this.manualAngle
-      : ((this.headingUp && this.followGps) ? -Math.round(this.heading) : 0);
-    this.manualAngle = base + deltaDeg;
-    this.headingUp = false;
-    this.applyViewMode();
-    this.renderMap();
-  },
-
   getCurrentRotation: function() {
-    if (this.manualAngle !== null) return this.manualAngle;
     return (this.headingUp && this.followGps) ? -Math.round(this.heading) : 0;
   },
 
@@ -348,10 +334,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
     this.controlsEl = $(
       '<div class="maps-controls">' +
-        '<div class="maps-rotate-group">' +
-          '<button type="button" class="maps-btn maps-rot-left" title="Rotate Left">&#8634;</button>' +
-          '<button type="button" class="maps-btn maps-rot-right" title="Rotate Right">&#8635;</button>' +
-        '</div>' +
         '<button type="button" class="maps-btn maps-rotate" title="Toggle Heading-Up / North-Up">' + this.ROTATE_ICON + '</button>' +
         '<button type="button" class="maps-btn maps-theme" title="Toggle Day/Night"></button>' +
         '<button type="button" class="maps-btn maps-recenter" title="Center on GPS">' + this.GPS_ICON + '</button>' +
@@ -582,14 +564,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       e.stopPropagation();
       self.setZoom(self.zoom - 1);
     });
-    this.controlsEl.find('.maps-rot-left').on('click', function(e) {
-      e.stopPropagation();
-      self.rotateBy(-15);
-    });
-    this.controlsEl.find('.maps-rot-right').on('click', function(e) {
-      e.stopPropagation();
-      self.rotateBy(15);
-    });
     this.controlsEl.find('.maps-rotate').on('click', function(e) {
       e.stopPropagation();
       self.toggleHeadingUp();
@@ -637,34 +611,13 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     });
 
     this.root.on('mousedown touchstart', function(e) {
-      var touches = e.originalEvent.touches;
-      if (touches && touches.length === 2) {
-        self.dragState = null;
-        var dx = touches[1].pageX - touches[0].pageX;
-        var dy = touches[1].pageY - touches[0].pageY;
-        self.touchRotStart = {
-          angle: Math.atan2(dy, dx) * 180 / Math.PI,
-          base: self.getCurrentRotation()
-        };
-        return;
-      }
-      var pt = touches ? touches[0] : e;
+      var pt = e.originalEvent.touches ? e.originalEvent.touches[0] : e;
       self.dragState = { x: pt.pageX, y: pt.pageY };
     });
 
     this.root.on('mousemove touchmove', function(e) {
-      var touches = e.originalEvent.touches;
-      if (touches && touches.length === 2 && self.touchRotStart) {
-        var adx = touches[1].pageX - touches[0].pageX;
-        var ady = touches[1].pageY - touches[0].pageY;
-        var curAngle = Math.atan2(ady, adx) * 180 / Math.PI;
-        self.manualAngle = Math.round(self.touchRotStart.base + (curAngle - self.touchRotStart.angle));
-        self.headingUp = false;
-        self.applyViewMode();
-        return;
-      }
       if (!self.dragState) return;
-      var pt = touches ? touches[0] : e;
+      var pt = e.originalEvent.touches ? e.originalEvent.touches[0] : e;
       var dx = pt.pageX - self.dragState.x;
       var dy = pt.pageY - self.dragState.y;
       if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
@@ -676,7 +629,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
     this.root.on('mouseup touchend mouseleave', function() {
       self.dragState = null;
-      self.touchRotStart = null;
     });
   },
 
@@ -754,7 +706,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var offsetX = Math.round(w / 2 - (centerTileX - baseX) * 256);
     var offsetY = Math.round(h / 2 - (centerTileY - baseY) * 256);
 
-    var pad = (self.manualAngle !== null || (self.headingUp && self.followGps)) ? 260 : 0;
+    var pad = (self.headingUp && self.followGps) ? 260 : 0;
     var cols = Math.ceil((w + pad * 2) / 256) + 2;
     var rows = Math.ceil((h + pad * 2) / 256) + 2;
     var halfC = Math.floor(cols / 2);
