@@ -57,44 +57,30 @@
 
 [app="app.maps"] .maps-marker {
   position: absolute;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   pointer-events: none;
-  z-index: 5;
+  z-index: 6;
 }
 
 [app="app.maps"] .maps-marker-halo {
   position: absolute;
-  left: 4px;
-  top: 4px;
+  left: 6px;
+  top: 12px;
+  width: 36px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(26, 115, 232, 0.24);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+}
+
+[app="app.maps"] .maps-marker-puck {
+  position: absolute;
+  left: 6px;
+  top: 2px;
   width: 36px;
   height: 36px;
-  border-radius: 50%;
-  background: rgba(26, 115, 232, 0.2);
-}
-
-[app="app.maps"] .maps-marker-arrow {
-  position: absolute;
-  left: 15px;
-  top: 0px;
-  width: 0;
-  height: 0;
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-bottom: 11px solid #1a73e8;
-}
-
-[app="app.maps"] .maps-marker-dot {
-  position: absolute;
-  left: 13px;
-  top: 13px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #1a73e8;
-  border: 3px solid #ffffff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  box-sizing: border-box;
+  filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.4));
 }
 
 [app="app.maps"] .maps-hud {

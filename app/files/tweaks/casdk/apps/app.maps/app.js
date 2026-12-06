@@ -332,7 +332,15 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.root = $('<div class="maps-container"></div>').appendTo(this.canvas);
     this.tileLayer = $('<div class="maps-tiles"></div>').appendTo(this.root);
     $('<div class="maps-horizon"></div>').appendTo(this.root);
-    this.markerEl = $('<div class="maps-marker"><div class="maps-marker-halo"></div><div class="maps-marker-arrow"></div><div class="maps-marker-dot"></div></div>').appendTo(this.root);
+    this.markerEl = $(
+      '<div class="maps-marker">' +
+        '<div class="maps-marker-halo"></div>' +
+        '<svg class="maps-marker-puck" viewBox="0 0 36 36">' +
+          '<circle cx="18" cy="19" r="14" fill="#ffffff"/>' +
+          '<path d="M18 6 L27 25 L18 21 L9 25 Z" fill="#1a73e8"/>' +
+        '</svg>' +
+      '</div>'
+    ).appendTo(this.root);
 
     this.hudEl = $(
       '<div class="maps-hud">' +
