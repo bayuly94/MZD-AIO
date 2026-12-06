@@ -734,7 +734,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
       Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos(dLon);
     var brng = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-    var dirs = ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'];
+    var dirs = ['Utara', 'Timur Laut', 'Timur', 'Tenggara', 'Selatan', 'Barat Daya', 'Barat', 'Barat Laut'];
     return dirs[Math.round(brng / 45) % 8];
   },
 
