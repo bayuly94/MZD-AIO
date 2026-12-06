@@ -277,38 +277,41 @@
 [app="app.maps"] .maps-search-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px;
-  border-bottom: 1px solid #e8eaed;
+  gap: 8px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #f1f3f4;
 }
 
 [app="app.maps"] .maps-search-input {
   flex: 1;
-  height: 34px;
-  border: 1px solid #dadce0;
-  border-radius: 8px;
-  padding: 0 10px;
-  font-size: 13px;
+  height: 40px;
+  border: 1px solid #e0e3e7;
+  border-radius: 20px;
+  padding: 0 16px;
+  font-size: 14px;
   color: #202124;
-  background: #f8f9fa;
+  background: #f1f3f4;
   outline: none;
 }
 
 [app="app.maps"] .maps-panel-btn {
-  height: 34px;
-  padding: 0 12px;
+  height: 40px;
+  padding: 0 18px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 20px;
   background: #1a73e8;
   color: #ffffff;
-  font-size: 12px;
-  font-weight: bold;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
 
 [app="app.maps"] .maps-panel-btn.secondary {
+  width: 40px;
+  padding: 0;
   background: #f1f3f4;
   color: #3c4043;
+  font-size: 18px;
 }
 
 [app="app.maps"] .maps-panel-btn.danger {
@@ -319,43 +322,44 @@
 [app="app.maps"] .maps-presets {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 10px;
-  border-bottom: 1px solid #e8eaed;
+  gap: 8px;
+  padding: 10px 18px;
+  border-bottom: 1px solid #f1f3f4;
 }
 
 [app="app.maps"] .maps-chip {
   background: #f1f3f4;
   color: #3c4043;
   border: 0;
-  border-radius: 14px;
-  padding: 4px 10px;
-  font-size: 11px;
+  border-radius: 16px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
 }
 
 [app="app.maps"] .maps-results {
   overflow-y: auto;
-  max-height: 140px;
-  border-bottom: 1px solid #e8eaed;
+  max-height: 150px;
+  border-bottom: 1px solid #f1f3f4;
 }
 
 [app="app.maps"] .maps-result-item {
-  padding: 8px 12px;
-  font-size: 12px;
-  border-bottom: 1px solid #f1f3f4;
+  padding: 11px 18px;
+  font-size: 13px;
+  border-bottom: 1px solid #f8f9fa;
   cursor: pointer;
 }
 
 [app="app.maps"] .maps-result-item:hover {
-  background: #f8f9fa;
+  background: #f1f3f4;
 }
 
 [app="app.maps"] .maps-dl-box {
-  padding: 10px;
+  padding: 14px 18px;
   display: none;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 [app="app.maps"] .maps-dl-box.visible {

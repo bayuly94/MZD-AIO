@@ -193,7 +193,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   ROTATE_ICON: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 16 12 12 10 8 12 12 3"/><polygon points="12 21 16 12 12 14 8 12 12 21" opacity="0.4"/></svg>',
 
   PRESETS: [
-    { name: 'Pulau Jawa', lat: -7.25, lon: 109.8, bbox: [-8.8, -5.9, 105.0, 114.6], z: [8, 12] },
     { name: 'Jabodetabek', lat: -6.25, lon: 106.85, bbox: [-6.7, -5.95, 106.4, 107.25], z: [12, 15] },
     { name: 'Jakarta', lat: -6.2088, lon: 106.8456, bbox: [-6.37, -6.08, 106.68, 106.98], z: [12, 15] },
     { name: 'Bogor', lat: -6.5971, lon: 106.8060, bbox: [-6.68, -6.51, 106.72, 106.88], z: [12, 15] },
@@ -373,14 +372,14 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     ).appendTo(this.root);
 
     var presetHtml = '';
-    for (var i = 0; i < Math.min(5, this.PRESETS.length); i++) {
+    for (var i = 0; i < Math.min(4, this.PRESETS.length); i++) {
       presetHtml += '<button type="button" class="maps-chip" data-idx="' + i + '">' + this.PRESETS[i].name + '</button>';
     }
 
     this.searchPanel = $(
       '<div class="maps-search-panel">' +
         '<div class="maps-search-bar">' +
-          '<input type="text" class="maps-search-input" placeholder="Cari kota / pulau (mis. Jawa, Bali)..." />' +
+          '<input type="text" class="maps-search-input" placeholder="Cari kota atau alamat..." />' +
           '<button type="button" class="maps-panel-btn maps-do-search">Cari</button>' +
           '<button type="button" class="maps-panel-btn secondary maps-close-search">&times;</button>' +
         '</div>' +
