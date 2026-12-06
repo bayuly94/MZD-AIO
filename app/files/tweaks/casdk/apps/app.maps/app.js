@@ -40,6 +40,10 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.routeDurSec = 0;
     this.routeMode = false;
     this.navActive = false;
+    this.isSleeping = false;
+    this.animRunning = false;
+    this.routeCleared = true;
+    this.lastHudKey = '';
     this.usbMount = '/tmp/mnt/sda1';
     this.usbReady = false;
     this.autoCache = true;
@@ -77,6 +81,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.bindEvents();
     this.initShellBridge();
     this.renderMap();
+    this.startAnimLoop();
 
     var self = this;
 
@@ -118,37 +123,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       }
     });
 
-    var raf = window.requestAnimationFrame || function(fn) { return setTimeout(fn, 33); };
-    var lastTs = (new Date()).getTime();
-    var lastDraw = 0;
-    function tick() {
-      var now = (new Date()).getTime();
-      var dt = Math.min(0.1, (now - lastTs) / 1000);
-      lastTs = now;
-      var k = 1 - Math.exp(-3.5 * dt);
-      var changed = false;
-      if (self.followGps && self.gpsLat !== null && self.gpsLon !== null) {
-        var dLat = self.gpsLat - self.centerLat;
-        var dLon = self.gpsLon - self.centerLon;
-        if (Math.abs(dLat) > 1e-8 || Math.abs(dLon) > 1e-8) {
-          self.centerLat += dLat * k;
-          self.centerLon += dLon * k;
-          changed = true;
-        }
-      }
-      var dHead = ((self.targetHeading - self.heading + 540) % 360) - 180;
-      if (Math.abs(dHead) > 0.02) {
-        self.heading = (self.heading + dHead * k + 360) % 360;
-        changed = true;
-      }
-      if (changed && (now - lastDraw) >= 32) {
-        lastDraw = now;
-        self.renderMap(true);
-      }
-      raf(tick);
-    }
-    raf(tick);
-
     this.subscribe(VehicleData.vehicle.speed, function(value) {
       var s = parseFloat(value);
       if (!isNaN(s)) {
@@ -181,8 +155,50 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     });
   },
 
+  startAnimLoop: function() {
+    if (this.animRunning || this.isSleeping) return;
+    this.animRunning = true;
+    var self = this;
+    var raf = window.requestAnimationFrame || function(fn) { return setTimeout(fn, 33); };
+    var lastTs = (new Date()).getTime();
+    var lastDraw = 0;
+    function tick() {
+      if (self.isSleeping) {
+        self.animRunning = false;
+        return;
+      }
+      var now = (new Date()).getTime();
+      var dt = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+      var k = 1 - Math.exp(-3.5 * dt);
+      var changed = false;
+      if (self.followGps && self.gpsLat !== null && self.gpsLon !== null) {
+        var dLat = self.gpsLat - self.centerLat;
+        var dLon = self.gpsLon - self.centerLon;
+        if (Math.abs(dLat) > 1e-8 || Math.abs(dLon) > 1e-8) {
+          self.centerLat += dLat * k;
+          self.centerLon += dLon * k;
+          changed = true;
+        }
+      }
+      var dHead = ((self.targetHeading - self.heading + 540) % 360) - 180;
+      if (Math.abs(dHead) > 0.02) {
+        self.heading = (self.heading + dHead * k + 360) % 360;
+        changed = true;
+      }
+      if (changed && (now - lastDraw) >= 32) {
+        lastDraw = now;
+        self.renderMap(true);
+      }
+      raf(tick);
+    }
+    raf(tick);
+  },
+
   focused: function() {
     $('#SbStatusBar, .StatusBarCtrl').css('background', 'transparent');
+    this.isSleeping = false;
+    this.startAnimLoop();
     if (this.followGps && this.gpsLat !== null && this.gpsLon !== null) {
       this.centerLat = this.gpsLat;
       this.centerLon = this.gpsLon;
@@ -205,6 +221,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   },
 
   sleeping: function() {
+    this.isSleeping = true;
     $('#SbStatusBar, .StatusBarCtrl').css('background', '');
   },
 
@@ -490,8 +507,14 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   cacheTileToUsb: function(z, x, y) {
     if (!this.autoCache || !this.usbReady) return;
     var key = z + '/' + x + '/' + y;
+    if (this.queuedTilesCount === undefined) this.queuedTilesCount = 0;
+    if (this.queuedTilesCount > 1500) {
+      this.queuedTiles = {};
+      this.queuedTilesCount = 0;
+    }
     if (this.queuedTiles[key]) return;
     this.queuedTiles[key] = true;
+    this.queuedTilesCount++;
     this.pendingDownloads++;
     this.updateHud();
 
@@ -1450,58 +1473,62 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     });
 
     if (this.routeCanvas && this.routeCanvas[0]) {
-      var cvs = this.routeCanvas[0];
-      if (cvs.width !== w || cvs.height !== h) {
-        cvs.width = w;
-        cvs.height = h;
-      }
-      var ctx = cvs.getContext('2d');
-      ctx.clearRect(0, 0, w, h);
-      if (this.routeCoords && this.routeCoords.length > 1) {
-        ctx.save();
-        ctx.translate(w / 2, h / 2);
-        if (rot !== 0) {
-          ctx.rotate(rot * Math.PI / 180);
-          ctx.scale(scaleFactor, scaleFactor);
+      var hasRouteOrDest = (this.routeCoords && this.routeCoords.length > 1) || (this.destLat !== null && this.destLon !== null);
+      if (hasRouteOrDest || !this.routeCleared) {
+        var cvs = this.routeCanvas[0];
+        if (cvs.width !== w || cvs.height !== h) {
+          cvs.width = w;
+          cvs.height = h;
         }
-        ctx.beginPath();
-        for (var ri = 0; ri < this.routeCoords.length; ri++) {
-          var ptX = (this.lon2tileX(this.routeCoords[ri][0], this.zoom) - cX) * 256;
-          var ptY = (this.lat2tileY(this.routeCoords[ri][1], this.zoom) - cY) * 256;
-          if (ri === 0) ctx.moveTo(ptX, ptY);
-          else ctx.lineTo(ptX, ptY);
+        var ctx = cvs.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        this.routeCleared = !hasRouteOrDest;
+        if (this.routeCoords && this.routeCoords.length > 1) {
+          ctx.save();
+          ctx.translate(w / 2, h / 2);
+          if (rot !== 0) {
+            ctx.rotate(rot * Math.PI / 180);
+            ctx.scale(scaleFactor, scaleFactor);
+          }
+          ctx.beginPath();
+          for (var ri = 0; ri < this.routeCoords.length; ri++) {
+            var ptX = (this.lon2tileX(this.routeCoords[ri][0], this.zoom) - cX) * 256;
+            var ptY = (this.lat2tileY(this.routeCoords[ri][1], this.zoom) - cY) * 256;
+            if (ri === 0) ctx.moveTo(ptX, ptY);
+            else ctx.lineTo(ptX, ptY);
+          }
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = '#1967d2';
+          ctx.lineWidth = 7 / scaleFactor;
+          ctx.stroke();
+          ctx.strokeStyle = '#4285f4';
+          ctx.lineWidth = 4.5 / scaleFactor;
+          ctx.stroke();
+          ctx.restore();
+        } else if (this.destLat !== null && this.destLon !== null) {
+          ctx.save();
+          ctx.translate(w / 2, h / 2);
+          if (rot !== 0) {
+            ctx.rotate(rot * Math.PI / 180);
+            ctx.scale(scaleFactor, scaleFactor);
+          }
+          var sX = (this.lon2tileX(lon, this.zoom) - cX) * 256;
+          var sY = (this.lat2tileY(lat, this.zoom) - cY) * 256;
+          var eX = (this.lon2tileX(this.destLon, this.zoom) - cX) * 256;
+          var eY = (this.lat2tileY(this.destLat, this.zoom) - cY) * 256;
+          ctx.beginPath();
+          ctx.moveTo(sX, sY);
+          ctx.lineTo(eX, eY);
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#1967d2';
+          ctx.lineWidth = 7 / scaleFactor;
+          ctx.stroke();
+          ctx.strokeStyle = '#4285f4';
+          ctx.lineWidth = 4.5 / scaleFactor;
+          ctx.stroke();
+          ctx.restore();
         }
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = '#1967d2';
-        ctx.lineWidth = 7 / scaleFactor;
-        ctx.stroke();
-        ctx.strokeStyle = '#4285f4';
-        ctx.lineWidth = 4.5 / scaleFactor;
-        ctx.stroke();
-        ctx.restore();
-      } else if (this.destLat !== null && this.destLon !== null) {
-        ctx.save();
-        ctx.translate(w / 2, h / 2);
-        if (rot !== 0) {
-          ctx.rotate(rot * Math.PI / 180);
-          ctx.scale(scaleFactor, scaleFactor);
-        }
-        var sX = (this.lon2tileX(lon, this.zoom) - cX) * 256;
-        var sY = (this.lat2tileY(lat, this.zoom) - cY) * 256;
-        var eX = (this.lon2tileX(this.destLon, this.zoom) - cX) * 256;
-        var eY = (this.lat2tileY(this.destLat, this.zoom) - cY) * 256;
-        ctx.beginPath();
-        ctx.moveTo(sX, sY);
-        ctx.lineTo(eX, eY);
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = '#1967d2';
-        ctx.lineWidth = 7 / scaleFactor;
-        ctx.stroke();
-        ctx.strokeStyle = '#4285f4';
-        ctx.lineWidth = 4.5 / scaleFactor;
-        ctx.stroke();
-        ctx.restore();
       }
     }
 
@@ -1532,7 +1559,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
   updateHud: function() {
     if (!this.hudEl) return;
-    this.hudEl.find('.maps-speed-val').text(this.speed);
     var parts = [];
     if (this.destLat !== null && this.destLon !== null) {
       var curLat = (this.gpsLat !== null) ? this.gpsLat : this.centerLat;
@@ -1548,9 +1574,15 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     }
     if (this.usbReady) parts.push('USB');
     if (this.pendingDownloads > 0) parts.push('Downloading...');
+    var infoStr = parts.join(' · ');
+    var hudKey = this.speed + '|' + infoStr + '|' + this.followGps + '|' + this.navActive + '|' + (this.destLat !== null);
+    if (hudKey === this.lastHudKey) return;
+    this.lastHudKey = hudKey;
+
+    this.hudEl.find('.maps-speed-val').text(this.speed);
     var infoEl = this.hudEl.find('.maps-info');
     if (parts.length > 0) {
-      infoEl.text(parts.join(' · ')).show();
+      infoEl.text(infoStr).show();
     } else {
       infoEl.text('').hide();
     }
