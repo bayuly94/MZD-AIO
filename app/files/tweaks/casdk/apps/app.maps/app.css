@@ -202,3 +202,212 @@
 [app="app.maps"].maps-dark .maps-btn.active {
   color: #8ab4f8;
 }
+
+[app="app.maps"] .maps-search-fab {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  z-index: 15;
+}
+
+[app="app.maps"] .maps-search-panel {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  width: 370px;
+  max-height: 384px;
+  background: #ffffff;
+  color: #202124;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  z-index: 20;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+[app="app.maps"] .maps-search-panel.open {
+  display: flex;
+}
+
+[app="app.maps"] .maps-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border-bottom: 1px solid #e8eaed;
+}
+
+[app="app.maps"] .maps-search-input {
+  flex: 1;
+  height: 34px;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: #202124;
+  background: #f8f9fa;
+  outline: none;
+}
+
+[app="app.maps"] .maps-panel-btn {
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #1a73e8;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+[app="app.maps"] .maps-panel-btn.secondary {
+  background: #f1f3f4;
+  color: #3c4043;
+}
+
+[app="app.maps"] .maps-panel-btn.danger {
+  background: #d93025;
+  color: #ffffff;
+}
+
+[app="app.maps"] .maps-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #e8eaed;
+}
+
+[app="app.maps"] .maps-chip {
+  background: #f1f3f4;
+  color: #3c4043;
+  border: 0;
+  border-radius: 14px;
+  padding: 4px 10px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+[app="app.maps"] .maps-results {
+  overflow-y: auto;
+  max-height: 140px;
+  border-bottom: 1px solid #e8eaed;
+}
+
+[app="app.maps"] .maps-result-item {
+  padding: 8px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid #f1f3f4;
+  cursor: pointer;
+}
+
+[app="app.maps"] .maps-result-item:hover {
+  background: #f8f9fa;
+}
+
+[app="app.maps"] .maps-dl-box {
+  padding: 10px;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[app="app.maps"] .maps-dl-box.visible {
+  display: flex;
+}
+
+[app="app.maps"] .maps-dl-title {
+  font-size: 13px;
+  font-weight: bold;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[app="app.maps"] .maps-zoom-pills {
+  display: flex;
+  gap: 6px;
+}
+
+[app="app.maps"] .maps-zoom-pill {
+  flex: 1;
+  padding: 5px 4px;
+  border: 1px solid #dadce0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #3c4043;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+[app="app.maps"] .maps-zoom-pill.active {
+  background: #e8f0fe;
+  border-color: #1a73e8;
+  color: #1a73e8;
+  font-weight: bold;
+}
+
+[app="app.maps"] .maps-dl-meta {
+  font-size: 11px;
+  color: #5f6368;
+}
+
+[app="app.maps"] .maps-progress-wrap {
+  width: 100%;
+  height: 6px;
+  background: #e8eaed;
+  border-radius: 3px;
+  overflow: hidden;
+  display: none;
+}
+
+[app="app.maps"] .maps-progress-bar {
+  width: 0%;
+  height: 100%;
+  background: #1a73e8;
+}
+
+[app="app.maps"].maps-dark .maps-search-panel {
+  background: #202124;
+  color: #e8eaed;
+}
+
+[app="app.maps"].maps-dark .maps-search-bar,
+[app="app.maps"].maps-dark .maps-presets,
+[app="app.maps"].maps-dark .maps-results {
+  border-bottom-color: #3c4043;
+}
+
+[app="app.maps"].maps-dark .maps-search-input {
+  background: #303134;
+  border-color: #3c4043;
+  color: #e8eaed;
+}
+
+[app="app.maps"].maps-dark .maps-panel-btn.secondary,
+[app="app.maps"].maps-dark .maps-chip,
+[app="app.maps"].maps-dark .maps-zoom-pill {
+  background: #303134;
+  color: #e8eaed;
+  border-color: #3c4043;
+}
+
+[app="app.maps"].maps-dark .maps-zoom-pill.active {
+  background: rgba(138, 180, 248, 0.2);
+  border-color: #8ab4f8;
+  color: #8ab4f8;
+}
+
+[app="app.maps"].maps-dark .maps-result-item {
+  border-bottom-color: #303134;
+}
+
+[app="app.maps"].maps-dark .maps-result-item:hover {
+  background: #303134;
+}
+
+[app="app.maps"].maps-dark .maps-dl-meta {
+  color: #9aa0a6;
+}

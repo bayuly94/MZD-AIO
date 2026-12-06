@@ -32,6 +32,12 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.usbReady = false;
     this.autoCache = true;
     this.pendingDownloads = 0;
+    this.batchQueue = [];
+    this.batchTotal = 0;
+    this.batchDone = 0;
+    this.batchRunning = false;
+    this.selectedArea = null;
+    this.selectedZRange = [12, 15];
     this.autoTheme = true;
     this.theme = this.getAutoTheme();
     this.queuedTiles = {};
@@ -134,6 +140,11 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
           if (self.pendingDownloads > 0) {
             self.pendingDownloads--;
           }
+          if (self.batchRunning) {
+            self.batchDone++;
+            self.updateBatchProgress();
+            self.pumpBatchQueue();
+          }
           self.updateHud();
         }
       };
@@ -168,6 +179,15 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   SUN_ICON: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
   MOON_ICON: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
   GPS_ICON: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+  SEARCH_ICON: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>',
+
+  PRESETS: [
+    { name: 'Pulau Jawa', lat: -7.25, lon: 109.8, bbox: [-8.8, -5.9, 105.0, 114.6], z: [8, 12] },
+    { name: 'Jabodetabek', lat: -6.25, lon: 106.85, bbox: [-6.7, -5.95, 106.4, 107.25], z: [12, 15] },
+    { name: 'Bandung', lat: -6.91, lon: 107.61, bbox: [-7.05, -6.8, 107.45, 107.75], z: [12, 15] },
+    { name: 'Yogyakarta', lat: -7.8, lon: 110.37, bbox: [-7.95, -7.68, 110.22, 110.52], z: [12, 15] },
+    { name: 'Surabaya', lat: -7.26, lon: 112.75, bbox: [-7.4, -7.15, 112.6, 112.88], z: [12, 15] }
+  ],
 
   applyTheme: function() {
     if (this.canvas) {
@@ -233,6 +253,174 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
         '</div>' +
       '</div>'
     ).appendTo(this.root);
+
+    this.searchFab = $(
+      '<button type="button" class="maps-btn maps-search-fab" title="Search & Offline Maps">' + this.SEARCH_ICON + '</button>'
+    ).appendTo(this.root);
+
+    var presetHtml = '';
+    for (var i = 0; i < this.PRESETS.length; i++) {
+      presetHtml += '<button type="button" class="maps-chip" data-idx="' + i + '">' + this.PRESETS[i].name + '</button>';
+    }
+
+    this.searchPanel = $(
+      '<div class="maps-search-panel">' +
+        '<div class="maps-search-bar">' +
+          '<input type="text" class="maps-search-input" placeholder="Cari kota / pulau (mis. Jawa, Bali)..." />' +
+          '<button type="button" class="maps-panel-btn maps-do-search">Cari</button>' +
+          '<button type="button" class="maps-panel-btn secondary maps-close-search">&times;</button>' +
+        '</div>' +
+        '<div class="maps-presets">' + presetHtml + '</div>' +
+        '<div class="maps-results"></div>' +
+        '<div class="maps-dl-box">' +
+          '<div class="maps-dl-title"></div>' +
+          '<div class="maps-zoom-pills">' +
+            '<button type="button" class="maps-zoom-pill" data-z="8,12">Pulau (Z8-12)</button>' +
+            '<button type="button" class="maps-zoom-pill active" data-z="12,15">Kota (Z12-15)</button>' +
+            '<button type="button" class="maps-zoom-pill" data-z="14,16">Detail (Z14-16)</button>' +
+          '</div>' +
+          '<div class="maps-dl-meta"></div>' +
+          '<div class="maps-progress-wrap"><div class="maps-progress-bar"></div></div>' +
+          '<button type="button" class="maps-panel-btn maps-start-dl">Download ke USB</button>' +
+        '</div>' +
+      '</div>'
+    ).appendTo(this.root);
+  },
+
+  searchLocation: function(query) {
+    var self = this;
+    var q = (query || '').replace(/^\s+|\s+$/g, '');
+    if (!q) return;
+    var resEl = this.searchPanel.find('.maps-results');
+    resEl.html('<div class="maps-result-item">Mencari "' + q + '"...</div>');
+
+    $.ajax({
+      url: 'https://nominatim.openstreetmap.org/search',
+      data: { format: 'json', limit: 5, q: q },
+      dataType: 'json',
+      timeout: 8000,
+      success: function(list) {
+        resEl.empty();
+        if (!list || !list.length) {
+          resEl.html('<div class="maps-result-item">Lokasi tidak ditemukan.</div>');
+          return;
+        }
+        for (var i = 0; i < list.length; i++) {
+          (function(item) {
+            var bb = item.boundingbox || [];
+            var area = {
+              name: item.display_name,
+              lat: parseFloat(item.lat),
+              lon: parseFloat(item.lon),
+              bbox: [parseFloat(bb[0]), parseFloat(bb[1]), parseFloat(bb[2]), parseFloat(bb[3])],
+              z: [12, 15]
+            };
+            $('<div class="maps-result-item"></div>')
+              .text(item.display_name)
+              .on('click', function() {
+                self.selectOfflineArea(area);
+              })
+              .appendTo(resEl);
+          })(list[i]);
+        }
+      },
+      error: function() {
+        resEl.html('<div class="maps-result-item">Gagal mencari (cek koneksi internet).</div>');
+      }
+    });
+  },
+
+  selectOfflineArea: function(area) {
+    this.selectedArea = area;
+    this.selectedZRange = area.z || [12, 15];
+    this.followGps = false;
+    this.centerLat = area.lat;
+    this.centerLon = area.lon;
+    this.setZoom(Math.min(18, Math.max(8, this.selectedZRange[0] + 1)));
+
+    this.searchPanel.find('.maps-dl-box').addClass('visible');
+    this.searchPanel.find('.maps-dl-title').text(area.name);
+    var zStr = this.selectedZRange[0] + ',' + this.selectedZRange[1];
+    this.searchPanel.find('.maps-zoom-pill').removeClass('active');
+    this.searchPanel.find('.maps-zoom-pill[data-z="' + zStr + '"]').addClass('active');
+    this.updateTileEstimate();
+  },
+
+  computeAreaTiles: function(bbox, zMin, zMax, maxLimit) {
+    var tiles = [];
+    for (var z = zMin; z <= zMax; z++) {
+      var x1 = Math.floor(this.lon2tileX(bbox[2], z));
+      var x2 = Math.floor(this.lon2tileX(bbox[3], z));
+      var y1 = Math.floor(this.lat2tileY(bbox[1], z));
+      var y2 = Math.floor(this.lat2tileY(bbox[0], z));
+      var maxT = Math.pow(2, z) - 1;
+      var minX = Math.max(0, Math.min(x1, x2));
+      var maxX = Math.min(maxT, Math.max(x1, x2));
+      var minY = Math.max(0, Math.min(y1, y2));
+      var maxY = Math.min(maxT, Math.max(y1, y2));
+      for (var x = minX; x <= maxX; x++) {
+        for (var y = minY; y <= maxY; y++) {
+          tiles.push([z, x, y]);
+          if (maxLimit && tiles.length >= maxLimit) return tiles;
+        }
+      }
+    }
+    return tiles;
+  },
+
+  updateTileEstimate: function() {
+    if (!this.selectedArea) return;
+    var tiles = this.computeAreaTiles(this.selectedArea.bbox, this.selectedZRange[0], this.selectedZRange[1], 20001);
+    var count = tiles.length;
+    var mb = Math.max(1, Math.round((count * 12) / 1024));
+    var warn = count > 20000 ? ' (terlalu besar, pilih zoom lebih rendah)' : '';
+    this.searchPanel.find('.maps-dl-meta').text('Estimasi: ~' + (count > 20000 ? '20.000+' : count) + ' tile (~' + mb + ' MB)' + warn);
+    this.searchPanel.find('.maps-start-dl').prop('disabled', count > 20000);
+  },
+
+  startBatchDownload: function() {
+    if (this.batchRunning) {
+      this.batchRunning = false;
+      this.batchQueue = [];
+      this.searchPanel.find('.maps-start-dl').removeClass('danger').text('Download ke USB');
+      return;
+    }
+    if (!this.selectedArea) return;
+    if (!this.usbReady) {
+      this.detectUsbMount();
+      this.searchPanel.find('.maps-dl-meta').text('USB belum terdeteksi (colok USB di head unit Mazda).');
+      return;
+    }
+    var tiles = this.computeAreaTiles(this.selectedArea.bbox, this.selectedZRange[0], this.selectedZRange[1], 20000);
+    this.batchQueue = tiles;
+    this.batchTotal = tiles.length;
+    this.batchDone = 0;
+    this.batchRunning = true;
+    this.searchPanel.find('.maps-progress-wrap').show();
+    this.searchPanel.find('.maps-start-dl').addClass('danger').text('Stop Download');
+    this.updateBatchProgress();
+    for (var i = 0; i < 4; i++) {
+      this.pumpBatchQueue();
+    }
+  },
+
+  pumpBatchQueue: function() {
+    if (!this.batchRunning) return;
+    if (this.batchQueue.length === 0) {
+      if (this.batchDone >= this.batchTotal) {
+        this.batchRunning = false;
+        this.searchPanel.find('.maps-start-dl').removeClass('danger').text('Selesai! Download Lagi');
+      }
+      return;
+    }
+    var t = this.batchQueue.shift();
+    this.cacheTileToUsb(t[0], t[1], t[2]);
+  },
+
+  updateBatchProgress: function() {
+    var pct = this.batchTotal > 0 ? Math.min(100, Math.round((this.batchDone / this.batchTotal) * 100)) : 0;
+    this.searchPanel.find('.maps-progress-bar').css('width', pct + '%');
+    this.searchPanel.find('.maps-dl-meta').text('Mengunduh: ' + this.batchDone + ' / ' + this.batchTotal + ' (' + pct + '%)');
   },
 
   bindEvents: function() {
@@ -263,6 +451,39 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.controlsEl.find('.maps-recenter').on('click', function(e) {
       e.stopPropagation();
       self.recenter();
+    });
+
+    this.searchFab.on('click', function(e) {
+      e.stopPropagation();
+      self.searchPanel.addClass('open');
+    });
+    this.searchPanel.on('mousedown touchstart', function(e) {
+      e.stopPropagation();
+    });
+    this.searchPanel.find('.maps-close-search').on('click', function() {
+      self.searchPanel.removeClass('open');
+    });
+    this.searchPanel.find('.maps-do-search').on('click', function() {
+      self.searchLocation(self.searchPanel.find('.maps-search-input').val());
+    });
+    this.searchPanel.find('.maps-search-input').on('keydown', function(e) {
+      if (e.which === 13) {
+        self.searchLocation($(this).val());
+      }
+    });
+    this.searchPanel.find('.maps-chip').on('click', function() {
+      var idx = parseInt($(this).attr('data-idx'), 10);
+      self.selectOfflineArea(self.PRESETS[idx]);
+    });
+    this.searchPanel.find('.maps-zoom-pill').on('click', function() {
+      var parts = $(this).attr('data-z').split(',');
+      self.selectedZRange = [parseInt(parts[0], 10), parseInt(parts[1], 10)];
+      self.searchPanel.find('.maps-zoom-pill').removeClass('active');
+      $(this).addClass('active');
+      self.updateTileEstimate();
+    });
+    this.searchPanel.find('.maps-start-dl').on('click', function() {
+      self.startBatchDownload();
     });
 
     this.root.on('mousedown touchstart', function(e) {
