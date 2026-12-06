@@ -95,6 +95,8 @@
           <label for='op4' ng-show="visibleApps.gpsspeed">GPS Speedometer</label>
           <input id='op13' name='op13' type='checkbox' ng-model="apps.maps" ng-value="apps.maps" />
           <label for='op13' ng-show="visibleApps.maps">Maps (OSM)</label>
+          <input id='op13' name='op13' type='checkbox' ng-model="apps.maps" ng-value="apps.maps" />
+          <label for='op13' ng-show="visibleApps.maps">Maps (OSM)</label>
           <input id='op1' name='op1' type='checkbox' ng-model="apps.multidash" ng-value="apps.multidash" />
           <label for='op1' ng-show="visibleApps.multidash">Multidash</label>
           <input id='op5' name='op5' type='checkbox' ng-model="apps.clock" ng-value="apps.clock" />
@@ -284,6 +286,41 @@
     </div>
     <div class="w3-small" ng-show="apps.sdcard"> Apps will be installed onto available SD Card. Additional CASDK apps can be installed to the
       <code>/apps/</code> directory on the SD Card.
+    </div>
+    <div class="w3-container w3-card-4 w3-light-grey w3-padding w3-margin-top w3-left-align" ng-show="apps.maps" style="max-width:720px;margin:16px auto;">
+      <h4 style="margin-top:0"><b>Offline Maps Downloader (Otomatis ke USB)</b></h4>
+      <div class="w3-row-padding" style="padding:0">
+        <div class="w3-threequarter" style="padding-left:0">
+          <input type="text" class="w3-input w3-border w3-round" ng-model="offlineMaps.query" placeholder="Cari kota / pulau (mis. Pulau Jawa, Bandung, Bali)..." ng-keydown="$event.which === 13 && searchOfflineMap()">
+        </div>
+        <div class="w3-quarter" style="padding-right:0">
+          <button type="button" class="w3-btn w3-blue w3-block w3-round" ng-click="searchOfflineMap()" ng-disabled="offlineMaps.searching">Cari</button>
+        </div>
+      </div>
+      <div class="w3-margin-top">
+        <button type="button" class="w3-btn w3-white w3-border w3-round w3-small" style="margin:2px" ng-repeat="p in offlineMaps.presets" ng-click="selectOfflinePreset(p)">{{p.name}}</button>
+      </div>
+      <div class="w3-ul w3-white w3-border w3-margin-top" ng-show="offlineMaps.results.length > 0" style="max-height:140px;overflow-y:auto">
+        <div class="w3-padding-small w3-hover-pale-blue" style="cursor:pointer;border-bottom:1px solid #eee" ng-repeat="r in offlineMaps.results" ng-click="selectOfflineResult(r)">{{r.name}}</div>
+      </div>
+      <div class="w3-margin-top w3-white w3-padding w3-border w3-round" ng-show="offlineMaps.selected">
+        <div><b>Wilayah:</b> {{offlineMaps.selected.name}}</div>
+        <div class="w3-margin-top">
+          <button type="button" class="w3-btn w3-small w3-border w3-round" ng-class="offlineMaps.zMin === 8 ? 'w3-blue' : 'w3-light-grey'" ng-click="setOfflineZoom(8,12)">Pulau (Z8-12)</button>
+          <button type="button" class="w3-btn w3-small w3-border w3-round" ng-class="offlineMaps.zMin === 11 ? 'w3-blue' : 'w3-light-grey'" ng-click="setOfflineZoom(11,15)">Jabodetabek (Z11-15)</button>
+          <button type="button" class="w3-btn w3-small w3-border w3-round" ng-class="offlineMaps.zMin === 12 ? 'w3-blue' : 'w3-light-grey'" ng-click="setOfflineZoom(12,15)">Kota (Z12-15)</button>
+          <button type="button" class="w3-btn w3-small w3-border w3-round" ng-class="offlineMaps.zMin === 14 ? 'w3-blue' : 'w3-light-grey'" ng-click="setOfflineZoom(14,16)">Detail (Z14-16)</button>
+        </div>
+        <div class="w3-small w3-text-dark-grey w3-margin-top">{{offlineMaps.status}}</div>
+        <div class="w3-light-grey w3-round w3-margin-top" ng-show="offlineMaps.downloading || offlineMaps.pct > 0">
+          <div class="w3-container w3-blue w3-round w3-center w3-tiny" ng-style="{width: offlineMaps.pct + '%'}">{{offlineMaps.pct}}%</div>
+        </div>
+        <div class="w3-margin-top">
+          <button type="button" class="w3-btn w3-green w3-round" ng-show="!offlineMaps.downloading" ng-click="startOfflineDownload()">Download Maps ke USB</button>
+          <button type="button" class="w3-btn w3-red w3-round" ng-show="offlineMaps.downloading" ng-click="stopOfflineDownload()">Stop Download</button>
+        </div>
+      </div>
+      <div class="w3-small w3-text-grey w3-margin-top" ng-show="!offlineMaps.selected">{{offlineMaps.status}}</div>
     </div>
     <div class="w3-panel">
       <button id="CASDKnpmBtn" class="w3-btn w3-blue" onclick="externalLink('npmcasdk')">npm casdk</button>

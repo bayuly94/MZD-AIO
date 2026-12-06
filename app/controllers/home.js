@@ -1049,6 +1049,191 @@
           snackbar('Invalid Code...')
       }
     }
+    $scope.offlineMaps = {
+      query: '',
+      searching: false,
+      results: [],
+      selected: null,
+      zMin: 8,
+      zMax: 12,
+      tileCount: 0,
+      estMb: 0,
+      downloading: false,
+      done: 0,
+      total: 0,
+      pct: 0,
+      status: 'Pilih wilayah atau cari nama lokasi untuk diunduh ke USB.',
+      presets: [
+        { name: 'Pulau Jawa', bbox: [-8.8, -5.9, 105.0, 114.6], zMin: 8, zMax: 12 },
+        { name: 'Jabodetabek', bbox: [-6.7, -5.95, 106.4, 107.25], zMin: 11, zMax: 15 },
+        { name: 'Bandung', bbox: [-7.05, -6.8, 107.45, 107.75], zMin: 12, zMax: 15 },
+        { name: 'Yogyakarta', bbox: [-7.95, -7.68, 110.22, 110.52], zMin: 12, zMax: 15 },
+        { name: 'Surabaya', bbox: [-7.4, -7.15, 112.6, 112.88], zMin: 12, zMax: 15 }
+      ]
+    }
+
+    function lon2tileX (lon, z) {
+      return Math.floor(((lon + 180) / 360) * Math.pow(2, z))
+    }
+
+    function lat2tileY (lat, z) {
+      const rad = lat * Math.PI / 180
+      return Math.floor((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * Math.pow(2, z))
+    }
+
+    function computeBboxTiles (bbox, zMin, zMax, limit) {
+      const tiles = []
+      for (let z = zMin; z <= zMax; z++) {
+        const maxT = Math.pow(2, z) - 1
+        const minX = Math.max(0, Math.min(lon2tileX(bbox[2], z), lon2tileX(bbox[3], z)))
+        const maxX = Math.min(maxT, Math.max(lon2tileX(bbox[2], z), lon2tileX(bbox[3], z)))
+        const minY = Math.max(0, Math.min(lat2tileY(bbox[1], z), lat2tileY(bbox[0], z)))
+        const maxY = Math.min(maxT, Math.max(lat2tileY(bbox[1], z), lat2tileY(bbox[0], z)))
+        for (let x = minX; x <= maxX; x++) {
+          for (let y = minY; y <= maxY; y++) {
+            tiles.push([z, x, y])
+            if (limit && tiles.length >= limit) return tiles
+          }
+        }
+      }
+      return tiles
+    }
+
+    $scope.updateOfflineEstimate = function () {
+      const om = $scope.offlineMaps
+      if (!om.selected) return
+      const tiles = computeBboxTiles(om.selected.bbox, om.zMin, om.zMax, 50001)
+      om.tileCount = tiles.length
+      om.estMb = Math.max(1, Math.round((tiles.length * 12) / 1024))
+    }
+
+    $scope.selectOfflinePreset = function (preset) {
+      const om = $scope.offlineMaps
+      om.selected = { name: preset.name, bbox: preset.bbox }
+      om.zMin = preset.zMin
+      om.zMax = preset.zMax
+      om.results = []
+      $scope.updateOfflineEstimate()
+      om.status = `Siap unduh "${preset.name}" (${om.tileCount} tile, ~${om.estMb} MB).`
+    }
+
+    $scope.setOfflineZoom = function (zMin, zMax) {
+      $scope.offlineMaps.zMin = zMin
+      $scope.offlineMaps.zMax = zMax
+      $scope.updateOfflineEstimate()
+    }
+
+    $scope.searchOfflineMap = function () {
+      const om = $scope.offlineMaps
+      const q = (om.query || '').trim()
+      if (!q) return
+      om.searching = true
+      om.status = `Mencari "${q}"...`
+      $http.get('https://nominatim.openstreetmap.org/search', {
+        params: { format: 'json', limit: 5, q: q }
+      }).then((res) => {
+        om.searching = false
+        om.results = (res.data || []).map((item) => ({
+          name: item.display_name,
+          bbox: item.boundingbox.map(Number)
+        }))
+        om.status = om.results.length ? 'Pilih lokasi dari hasil di bawah:' : 'Lokasi tidak ditemukan.'
+      }, () => {
+        om.searching = false
+        om.status = 'Gagal mencari lokasi (periksa koneksi internet).'
+      })
+    }
+
+    $scope.selectOfflineResult = function (item) {
+      const om = $scope.offlineMaps
+      om.selected = item
+      om.results = []
+      $scope.updateOfflineEstimate()
+      om.status = `Siap unduh "${item.name}" (${om.tileCount} tile, ~${om.estMb} MB).`
+    }
+
+    $scope.stopOfflineDownload = function () {
+      $scope.offlineMaps.downloading = false
+      $scope.offlineMaps.status = 'Download dihentikan.'
+    }
+
+    $scope.startOfflineDownload = function () {
+      const om = $scope.offlineMaps
+      if (!om.selected || om.downloading) return
+      if (om.tileCount > 50000) {
+        om.status = 'Area terlalu besar (>50.000 tile). Gunakan zoom lebih rendah.'
+        return
+      }
+      const https = require('https')
+      const baseDir = path.join(app.getPath('userData'), 'offline_maps', 'maps', 'tiles')
+      const usbDir = (typeof tmpdir !== 'undefined' && fs.existsSync(tmpdir))
+        ? path.join(tmpdir, 'maps', 'tiles')
+        : null
+      const tiles = computeBboxTiles(om.selected.bbox, om.zMin, om.zMax, 50000)
+      let idx = 0
+      om.downloading = true
+      om.done = 0
+      om.total = tiles.length
+      om.pct = 0
+      om.status = `Mengunduh 0 / ${om.total} tile...`
+
+      function next () {
+        if (!om.downloading) return
+        if (idx >= tiles.length) {
+          if (om.done >= om.total) {
+            $scope.$applyAsync(() => {
+              om.downloading = false
+              om.status = `Selesai! ${om.done} tile tersimpan & otomatis ikut di-copy ke USB saat Copy to USB.`
+            })
+          }
+          return
+        }
+        const [z, x, y] = tiles[idx++]
+        const dir = path.join(baseDir, String(z), String(x))
+        const file = path.join(dir, `${y}.png`)
+        if (fs.existsSync(file)) {
+          om.done++
+          om.pct = Math.round((om.done / om.total) * 100)
+          next()
+          return
+        }
+        mkdirp.sync(dir)
+        const url = `https://mt1.google.com/vt/lyrs=m&x=${x}&y=${y}&z=${z}`
+        https.get(url, (res) => {
+          if (res.statusCode !== 200) {
+            res.resume()
+            finishTile()
+            return
+          }
+          const chunks = []
+          res.on('data', (c) => chunks.push(c))
+          res.on('end', () => {
+            const buf = Buffer.concat(chunks)
+            fs.writeFileSync(file, buf)
+            if (usbDir) {
+              const uDir = path.join(usbDir, String(z), String(x))
+              mkdirp.sync(uDir)
+              fs.writeFileSync(path.join(uDir, `${y}.png`), buf)
+            }
+            finishTile()
+          })
+        }).on('error', finishTile)
+      }
+
+      function finishTile () {
+        om.done++
+        om.pct = Math.round((om.done / om.total) * 100)
+        if (om.done % 10 === 0 || om.done >= om.total) {
+          $scope.$applyAsync(() => {
+            om.status = `Mengunduh ${om.done} / ${om.total} tile (${om.pct}%)...`
+          })
+        }
+        next()
+      }
+
+      for (let c = 0; c < 6; c++) next()
+    }
+
     $scope.compileCASDK = function (user, appsOnly) {
       if (user.casdk.inst && !appsOnly) {
         var compileTweaksDialog = bootbox.confirm({

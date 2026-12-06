@@ -1397,6 +1397,14 @@ function casdkAppOptions (apps, inst) {
     addCASDKapp(apps.simpledashboard, 'simpledashboard')
     addCASDKapp(apps.gpsspeed, 'gpsspeed')
     addCASDKapp(apps.maps, 'maps')
+    if (apps.maps) {
+      const offlineMapsDir = path.join(app.getPath('userData'), 'offline_maps', 'maps')
+      if (fs.existsSync(offlineMapsDir)) {
+        copydir(offlineMapsDir, `${tmpdir}/maps`, (err) => {
+          if (err) aioLog(`Error copying offline maps: ${err}`)
+        })
+      }
+    }
     addCASDKapp(apps.multidash, 'multidash')
     addCASDKapp(apps.vdd, 'vdd')
     addCASDKapp(apps.devtools, 'devtools')

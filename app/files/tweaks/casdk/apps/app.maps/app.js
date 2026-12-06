@@ -212,14 +212,13 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
   cacheTileToUsb: function(z, x, y) {
     if (!this.autoCache || !this.usbReady) return;
-    var theme = this.theme;
-    var key = theme + '/' + z + '/' + x + '/' + y;
+    var key = z + '/' + x + '/' + y;
     if (this.queuedTiles[key]) return;
     this.queuedTiles[key] = true;
     this.pendingDownloads++;
     this.updateHud();
 
-    var dir = this.usbMount + '/maps/' + theme + '/' + z + '/' + x;
+    var dir = this.usbMount + '/maps/tiles/' + z + '/' + x;
     var file = dir + '/' + y + '.png';
     var url = this.getTileUrl(z, x, y);
     this.sendShell(
@@ -598,7 +597,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
         var py = offsetY + dy * 256;
         if (px + 256 < 0 || px > w || py + 256 < 0 || py > h) continue;
 
-        var key = self.theme + '/' + z + '/' + tx + '/' + ty;
+        var key = z + '/' + tx + '/' + ty;
         needed[key] = true;
 
         if (self.activeTiles[key]) {
@@ -612,7 +611,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
             .css({ left: leftPx + 'px', top: topPx + 'px' });
 
           if (self.usbReady) {
-            var localUrl = 'file://' + self.usbMount + '/maps/' + self.theme + '/' + tileZ + '/' + tileX + '/' + tileY + '.png';
+            var localUrl = 'file://' + self.usbMount + '/maps/tiles/' + tileZ + '/' + tileX + '/' + tileY + '.png';
             img.on('error', function() {
               if (this.getAttribute('data-fallback') !== '1') {
                 this.setAttribute('data-fallback', '1');
