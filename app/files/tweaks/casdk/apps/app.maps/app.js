@@ -103,8 +103,9 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       }
     });
 
-    var raf = window.requestAnimationFrame || function(fn) { return setTimeout(fn, 16); };
+    var raf = window.requestAnimationFrame || function(fn) { return setTimeout(fn, 33); };
     var lastTs = (new Date()).getTime();
+    var lastDraw = 0;
     function tick() {
       var now = (new Date()).getTime();
       var dt = Math.min(0.1, (now - lastTs) / 1000);
@@ -125,7 +126,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
         self.heading = (self.heading + dHead * k + 360) % 360;
         changed = true;
       }
-      if (changed) {
+      if (changed && (now - lastDraw) >= 32) {
+        lastDraw = now;
         self.renderMap(true);
       }
       raf(tick);
@@ -410,7 +412,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var rotStr = rot.toFixed(2);
     this.tileLayer.css(
       'transform',
-      'rotate(' + rotStr + 'deg) scale(' + scaleFactor + ') translate3d(' + shiftX + 'px, ' + shiftY + 'px, 0)'
+      'rotate(' + rotStr + 'deg) scale(' + scaleFactor + ') translate(' + shiftX + 'px, ' + shiftY + 'px)'
     );
     if (this.controlsEl) {
       this.controlsEl.find('.maps-rotate svg').css('transform', 'rotate(' + rotStr + 'deg)');
