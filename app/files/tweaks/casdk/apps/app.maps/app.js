@@ -38,6 +38,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.batchRunning = false;
     this.selectedArea = null;
     this.selectedZRange = [12, 15];
+    this.offlinePlaces = this.PRESETS.slice(0);
     this.autoTheme = true;
     this.theme = this.getAutoTheme();
     this.queuedTiles = {};
@@ -131,6 +132,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
           if (m) {
             self.usbMount = m;
             self.usbReady = true;
+            self.loadOfflinePlaces();
             self.renderMap();
           } else {
             self.usbReady = false;
@@ -184,10 +186,64 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   PRESETS: [
     { name: 'Pulau Jawa', lat: -7.25, lon: 109.8, bbox: [-8.8, -5.9, 105.0, 114.6], z: [8, 12] },
     { name: 'Jabodetabek', lat: -6.25, lon: 106.85, bbox: [-6.7, -5.95, 106.4, 107.25], z: [12, 15] },
-    { name: 'Bandung', lat: -6.91, lon: 107.61, bbox: [-7.05, -6.8, 107.45, 107.75], z: [12, 15] },
-    { name: 'Yogyakarta', lat: -7.8, lon: 110.37, bbox: [-7.95, -7.68, 110.22, 110.52], z: [12, 15] },
-    { name: 'Surabaya', lat: -7.26, lon: 112.75, bbox: [-7.4, -7.15, 112.6, 112.88], z: [12, 15] }
+    { name: 'Jakarta', lat: -6.2088, lon: 106.8456, bbox: [-6.37, -6.08, 106.68, 106.98], z: [12, 15] },
+    { name: 'Bogor', lat: -6.5971, lon: 106.8060, bbox: [-6.68, -6.51, 106.72, 106.88], z: [12, 15] },
+    { name: 'Depok', lat: -6.4025, lon: 106.7942, bbox: [-6.47, -6.32, 106.72, 106.89], z: [12, 15] },
+    { name: 'Tangerang', lat: -6.1783, lon: 106.6319, bbox: [-6.27, -6.10, 106.54, 106.74], z: [12, 15] },
+    { name: 'Bekasi', lat: -6.2383, lon: 106.9756, bbox: [-6.35, -6.14, 106.89, 107.07], z: [12, 15] },
+    { name: 'Bandung', lat: -6.9175, lon: 107.6191, bbox: [-7.05, -6.8, 107.45, 107.75], z: [12, 15] },
+    { name: 'Cirebon', lat: -6.7320, lon: 108.5523, bbox: [-6.80, -6.68, 108.50, 108.60], z: [12, 15] },
+    { name: 'Semarang', lat: -6.9667, lon: 110.4167, bbox: [-7.08, -6.92, 110.30, 110.52], z: [12, 15] },
+    { name: 'Solo / Surakarta', lat: -7.5755, lon: 110.8243, bbox: [-7.62, -7.52, 110.76, 110.88], z: [12, 15] },
+    { name: 'Yogyakarta', lat: -7.7956, lon: 110.3695, bbox: [-7.95, -7.68, 110.22, 110.52], z: [12, 15] },
+    { name: 'Malang', lat: -7.9666, lon: 112.6326, bbox: [-8.04, -7.90, 112.56, 112.70], z: [12, 15] },
+    { name: 'Surabaya', lat: -7.2575, lon: 112.7521, bbox: [-7.4, -7.15, 112.6, 112.88], z: [12, 15] },
+    { name: 'Denpasar / Bali', lat: -8.6705, lon: 115.2126, bbox: [-8.85, -8.06, 114.43, 115.71], z: [10, 14] }
   ],
+
+  loadOfflinePlaces: function() {
+    var self = this;
+    if (!this.usbReady) return;
+    $.ajax({
+      url: 'file://' + this.usbMount + '/maps/places.json',
+      dataType: 'json',
+      success: function(list) {
+        if (list && list.length) {
+          self.mergeOfflinePlaces(list);
+        }
+      }
+    });
+  },
+
+  mergeOfflinePlaces: function(list) {
+    var seen = {};
+    var merged = [];
+    var all = (this.offlinePlaces || []).concat(list || []);
+    for (var i = 0; i < all.length; i++) {
+      var p = all[i];
+      if (!p || !p.name) continue;
+      var k = p.name.toLowerCase();
+      if (!seen[k]) {
+        seen[k] = true;
+        merged.push(p);
+      }
+    }
+    this.offlinePlaces = merged;
+  },
+
+  saveOfflinePlaceToUsb: function(place) {
+    this.mergeOfflinePlaces([place]);
+    if (!this.usbReady) return;
+    var jsonStr = JSON.stringify(this.offlinePlaces);
+    var b64 = '';
+    try {
+      b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+    } catch (e) {
+      return;
+    }
+    var dir = this.usbMount + '/maps';
+    this.sendShell('mkdir -p "' + dir + '" && echo "' + b64 + '" | base64 -d > "' + dir + '/places.json" 2>/dev/null || true');
+  },
 
   applyTheme: function() {
     if (this.canvas) {
@@ -258,7 +314,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     ).appendTo(this.root);
 
     var presetHtml = '';
-    for (var i = 0; i < this.PRESETS.length; i++) {
+    for (var i = 0; i < Math.min(5, this.PRESETS.length); i++) {
       presetHtml += '<button type="button" class="maps-chip" data-idx="' + i + '">' + this.PRESETS[i].name + '</button>';
     }
 
@@ -290,21 +346,45 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var self = this;
     var q = (query || '').replace(/^\s+|\s+$/g, '');
     if (!q) return;
+    var qLower = q.toLowerCase();
     var resEl = this.searchPanel.find('.maps-results');
-    resEl.html('<div class="maps-result-item">Mencari "' + q + '"...</div>');
+    resEl.empty();
+
+    var localMatches = [];
+    for (var i = 0; i < this.offlinePlaces.length; i++) {
+      var p = this.offlinePlaces[i];
+      if (p.name.toLowerCase().indexOf(qLower) !== -1) {
+        localMatches.push(p);
+      }
+    }
+
+    for (var j = 0; j < localMatches.length; j++) {
+      (function(area) {
+        $('<div class="maps-result-item"></div>')
+          .text('[Offline] ' + area.name)
+          .on('click', function() {
+            self.selectOfflineArea(area);
+          })
+          .appendTo(resEl);
+      })(localMatches[j]);
+    }
+
+    var onlineStatus = $('<div class="maps-result-item">Mencari online "' + q + '"...</div>').appendTo(resEl);
 
     $.ajax({
       url: 'https://nominatim.openstreetmap.org/search',
       data: { format: 'json', limit: 5, q: q },
       dataType: 'json',
-      timeout: 8000,
+      timeout: 6000,
       success: function(list) {
-        resEl.empty();
+        onlineStatus.remove();
         if (!list || !list.length) {
-          resEl.html('<div class="maps-result-item">Lokasi tidak ditemukan.</div>');
+          if (!localMatches.length) {
+            resEl.html('<div class="maps-result-item">Lokasi tidak ditemukan.</div>');
+          }
           return;
         }
-        for (var i = 0; i < list.length; i++) {
+        for (var k = 0; k < list.length; k++) {
           (function(item) {
             var bb = item.boundingbox || [];
             var area = {
@@ -317,14 +397,19 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
             $('<div class="maps-result-item"></div>')
               .text(item.display_name)
               .on('click', function() {
+                self.saveOfflinePlaceToUsb(area);
                 self.selectOfflineArea(area);
               })
               .appendTo(resEl);
-          })(list[i]);
+          })(list[k]);
         }
       },
       error: function() {
-        resEl.html('<div class="maps-result-item">Gagal mencari (cek koneksi internet).</div>');
+        if (localMatches.length) {
+          onlineStatus.remove();
+        } else {
+          onlineStatus.text('Offline: tidak ada di daftar tersimpan.');
+        }
       }
     });
   },

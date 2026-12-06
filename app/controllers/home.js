@@ -1166,9 +1166,30 @@
       }
       const https = require('https')
       const baseDir = path.join(app.getPath('userData'), 'offline_maps', 'maps', 'tiles')
+      const placesFile = path.join(app.getPath('userData'), 'offline_maps', 'maps', 'places.json')
       const usbDir = (typeof tmpdir !== 'undefined' && fs.existsSync(tmpdir))
         ? path.join(tmpdir, 'maps', 'tiles')
         : null
+      const placeEntry = {
+        name: om.selected.name,
+        lat: (om.selected.bbox[0] + om.selected.bbox[1]) / 2,
+        lon: (om.selected.bbox[2] + om.selected.bbox[3]) / 2,
+        bbox: om.selected.bbox,
+        z: [om.zMin, om.zMax]
+      }
+      mkdirp.sync(path.dirname(placesFile))
+      let savedPlaces = []
+      try {
+        if (fs.existsSync(placesFile)) savedPlaces = JSON.parse(fs.readFileSync(placesFile, 'utf8'))
+      } catch (e) {}
+      if (!savedPlaces.some((p) => p.name === placeEntry.name)) {
+        savedPlaces.push(placeEntry)
+        fs.writeFileSync(placesFile, JSON.stringify(savedPlaces, null, 2))
+      }
+      if (typeof tmpdir !== 'undefined' && fs.existsSync(tmpdir)) {
+        mkdirp.sync(path.join(tmpdir, 'maps'))
+        fs.writeFileSync(path.join(tmpdir, 'maps', 'places.json'), JSON.stringify(savedPlaces, null, 2))
+      }
       const tiles = computeBboxTiles(om.selected.bbox, om.zMin, om.zMax, 50000)
       let idx = 0
       om.downloading = true
