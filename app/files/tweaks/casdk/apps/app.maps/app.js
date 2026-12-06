@@ -873,6 +873,14 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
   panByPixels: function(dx, dy) {
     this.followGps = false;
+    var rot = this.getCurrentRotation();
+    if (rot !== 0) {
+      var rad = -rot * Math.PI / 180;
+      var rdx = (dx * Math.cos(rad) - dy * Math.sin(rad)) / 1.25;
+      var rdy = (dx * Math.sin(rad) + dy * Math.cos(rad)) / 1.25;
+      dx = rdx;
+      dy = rdy;
+    }
     var cx = this.lon2tileX(this.centerLon, this.zoom) + dx / 256;
     var cy = this.lat2tileY(this.centerLat, this.zoom) + dy / 256;
     this.centerLon = this.tileX2lon(cx, this.zoom);
@@ -1020,12 +1028,13 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var px = Math.round(w / 2 + (mX - cX) * 256);
     var py = Math.round(h / 2 + (mY - cY) * 256);
     var rot = this.getCurrentRotation();
+    var scaleFactor = (rot !== 0) ? 1.25 : 1;
     var markerRot = Math.round(this.heading) + rot;
 
     if (rot !== 0) {
       var rad = rot * Math.PI / 180;
-      var rx = px - w / 2;
-      var ry = py - h / 2;
+      var rx = (px - w / 2) * scaleFactor;
+      var ry = (py - h / 2) * scaleFactor;
       px = Math.round(w / 2 + rx * Math.cos(rad) - ry * Math.sin(rad));
       py = Math.round(h / 2 + rx * Math.sin(rad) + ry * Math.cos(rad));
       this.tileLayer.css('transform', 'rotate(' + rot + 'deg) scale(1.25)');
@@ -1044,8 +1053,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       if (this.destLat !== null && this.destLon !== null) {
         var dX = this.lon2tileX(this.destLon, this.zoom);
         var dY = this.lat2tileY(this.destLat, this.zoom);
-        var dxPx = (dX - cX) * 256;
-        var dyPx = (dY - cY) * 256;
+        var dxPx = (dX - cX) * 256 * scaleFactor;
+        var dyPx = (dY - cY) * 256 * scaleFactor;
         if (rot !== 0) {
           var dRad = rot * Math.PI / 180;
           var rdx = dxPx * Math.cos(dRad) - dyPx * Math.sin(dRad);
