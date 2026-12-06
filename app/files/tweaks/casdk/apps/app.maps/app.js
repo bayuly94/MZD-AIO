@@ -20,7 +20,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   },
 
   created: function() {
-    this.zoom = 15;
+    this.zoom = 18;
     this.centerLat = -6.2088;
     this.centerLon = 106.8456;
     this.gpsLat = null;
