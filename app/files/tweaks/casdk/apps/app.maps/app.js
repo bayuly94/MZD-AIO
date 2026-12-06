@@ -335,9 +335,9 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.markerEl = $(
       '<div class="maps-marker">' +
         '<div class="maps-marker-halo"></div>' +
-        '<svg class="maps-marker-puck" viewBox="0 0 36 36">' +
-          '<circle cx="18" cy="19" r="14" fill="#ffffff"/>' +
-          '<path d="M18 6 L27 25 L18 21 L9 25 Z" fill="#1a73e8"/>' +
+        '<svg class="maps-marker-puck" viewBox="0 0 48 48">' +
+          '<path d="M24 4 L40 38 L24 31 L8 38 Z" fill="#1a73e8" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>' +
+          '<path d="M24 4 L40 38 L24 31 Z" fill="#1557b0" opacity="0.45"/>' +
         '</svg>' +
       '</div>'
     ).appendTo(this.root);
