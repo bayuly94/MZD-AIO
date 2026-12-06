@@ -11,7 +11,8 @@
 ** ************************************************************************** **
 \* ************************************************************************** */
 /* jshint esversion:8, -W033, -W117, -W097, -W116 */
-const { electron, nativeImage, remote, clipboard, shell } = require('electron')
+const { electron, nativeImage, clipboard, shell } = require('electron')
+const remote = require('@electron/remote')
 const { app, BrowserWindow, dialog } = remote
 const _ = require('lodash')
 const fs = require('fs')
@@ -25,10 +26,10 @@ const userThemes = new Config({ 'name': 'user-themes' })
 const casdkApps = new Config({ 'name': 'casdk' })
 const speedoSave = new Config({ 'name': 'MZD_Speedometer' })
 const { writeFileSync } = require('fs')
-const isDev = require('electron-is-dev')
+const isDev = !app.isPackaged
 const path = require('path')
 const os = require('os')
-const appender = require('appender') // Appends the tweak files syncronously
+const appender = require(path.join(__dirname, 'lib/appender')) // Appends the tweak files synchronously
 const crlf = require('crlf') // Converts line endings (from CRLF to LF)
 const copydir = require('copy-dir') // Copys full directories
 const drivelist = require('drivelist') // Module that gets the list of available USB drives
@@ -137,12 +138,13 @@ function checkTime (i) {
 
 ipc.on('open-copy-folder', openCopyFolder)
 
-function openCopyFolder () {
+async function openCopyFolder () {
   var openCopy = `${persistantData.get('copyFolderLocation', copyFolderLocation)}/_copy_to_usb/`
   if (!fs.existsSync(openCopy)) {
     mkdirp.sync(openCopy)
   }
-  if (!shell.openItem(openCopy)) {
+  const openErr = await shell.openPath(openCopy)
+  if (openErr) {
     bootbox.alert({
       message: `"${copyFolderLocation.replace('config', '')}" Does Not Exist.  Click "Start Compilation" to Run The Tweak Builder and Create the _copy_to_usb Folder.`
     })
@@ -150,15 +152,15 @@ function openCopyFolder () {
 }
 
 function openApkFolder () {
-  shell.openItem(path.normalize(path.join('file://', __dirname, '../../castscreenApp/')))
+  shell.openPath(path.normalize(path.join(__dirname, '../../castscreenApp/')))
 }
 
 function openDlFolder () {
-  shell.openItem(path.normalize(path.join(app.getPath('userData'), 'color-schemes/')))
+  shell.openPath(path.normalize(path.join(app.getPath('userData'), 'color-schemes/')))
 }
 
 function openDefaultFolder () {
-  shell.openItem(path.normalize(path.join('file://', __dirname, '../background-images/default/')))
+  shell.openPath(path.normalize(path.join(__dirname, '../background-images/default/')))
 }
 
 function autoHelp () {
@@ -366,19 +368,18 @@ function donate () {
 // Returns list of USB Drives
 async function getUSBDrives () {
   var disks = []
-  var dsklst = await drivelist.list()
-  drivelist.list(function (error, dsklst) {
-    if (error) {
-      console.error('Error finding USB drives')
-    }
+  try {
+    var dsklst = await drivelist.list()
     for (var i = 0; i < dsklst.length; i++) {
-      if (!dsklst[i].system) {
-        // console.debug(disks[i]);console.debug(disks[i].name);console.debug(disks[i].description)
-        disks.push({ 'name': dsklst[i].name, 'desc': dsklst[i].description, 'mp': dsklst[i].mountpoint })
+      if (!dsklst[i].isSystem && !dsklst[i].system) {
+        const mp = (dsklst[i].mountpoints && dsklst[i].mountpoints[0]) ? dsklst[i].mountpoints[0].path : dsklst[i].mountpoint
+        disks.push({ 'name': dsklst[i].device || dsklst[i].name, 'desc': dsklst[i].description, 'mp': mp })
       }
     }
-    return disks
-  })
+  } catch (error) {
+    console.error('Error finding USB drives', error)
+  }
+  return disks
 }
 
 function getParameterByName (name, url) {

@@ -21,12 +21,19 @@ then
     sed -i /terminal.sh/d ${STAGE_WIFI}
     log_message "===                   Removed Terminal Startup                        ==="
   fi
+  if grep -Fq "maps.sh" ${STAGE_WIFI}
+  then
+    sed -i /Maps/d ${STAGE_WIFI}
+    sed -i /maps.sh/d ${STAGE_WIFI}
+    log_message "===                     Removed Maps Startup                          ==="
+  fi
   if [ -e ${MZD_APPS_JS} ]
   then
     remove_casdk_app "${APPTERMINAL}" "terminal"
     remove_casdk_app "${APPSIMPLEDASHBOARD}" "simpledashboard"
     remove_casdk_app "${APPSIMPLESPEEDO}" "simplespeedo"
     remove_casdk_app "${APPGPSSPEED}" "gpsspeed"
+    remove_casdk_app "${APPMAPS}" "maps"
     remove_casdk_app "${APPMULTIDASH}" "multidash"
     remove_casdk_app "${APPBG}" "background"
     remove_casdk_app "${APPVDD}" "vdd"

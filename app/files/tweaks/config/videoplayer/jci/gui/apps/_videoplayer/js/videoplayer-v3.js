@@ -153,7 +153,7 @@ var src = '';
 
 var wsVideo = null;
 var videoTitleFilter = function(title) {
-  return title.replace(/\.(mp3|mp4|avi|wmv|flv|3gp|flac)$/g, '').replace(/\_/g, ' ');
+  return title.replace(/\.(mp3|mp4|m4v|m4a|mov|avi|wmv|flv|3gp|flac|mkv|ogg)$/gi, '').replace(/\_/g, ' ');
 }
 
 if (!window.jQuery) {
@@ -484,11 +484,11 @@ function myVideoListRequest() {
     src = '';
     src += 'FILES=""; ';
     if (!PlayMusic) {
-      src += 'V=$(find /tmp/mnt/sd*/Movies -type f -name "*.mp4" -o -name "*.avi" -o -name "*.flv" -o -name "*.wmv" -o -name "*.3gp" -o -name "*.mkv");';
+      src += 'V=$(find /tmp/mnt/sd*/Movies -type f \\( -iname "*.mp4" -o -iname "*.m4v" -o -iname "*.mov" -o -iname "*.avi" -o -iname "*.flv" -o -iname "*.wmv" -o -iname "*.3gp" -o -iname "*.mkv" \\));';
       $('#myVideoFullScrBtn').css({ 'visibility': '' });
       $("#myVideoFullScrBtn").addClass('playbackOption');
     } else {
-      src += 'V=$(find /tmp/mnt/sd*/Music -type f -name "*.mp3" -o -name "*.ogg" -o -name "*.flac" -o -name "*.mp4" );';
+      src += 'V=$(find /tmp/mnt/sd*/Music -type f \\( -iname "*.mp3" -o -iname "*.ogg" -o -iname "*.flac" -o -iname "*.m4a" -o -iname "*.mp4" \\));';
       $('#myVideoFullScrBtn').css({ 'visibility': 'hidden' });
       $("#myVideoFullScrBtn").removeClass('playbackOption');
     }

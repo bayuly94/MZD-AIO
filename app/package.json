@@ -31,27 +31,25 @@
     "url": "index.html"
   },
   "dependencies": {
+    "@electron/remote": "^2.1.4",
     "appender": "^0.0.2",
     "copy-dir": "^1.2.0",
     "crlf": "^1.1.1",
-    "devtron": "^1",
-    "drivelist": "^8.0.9",
-    "electron-context-menu": "^0.14.0",
-    "electron-debug": "^3.0.1",
-    "electron-image-resize": "^1.2.4",
-    "electron-is-dev": "^1.1.0",
-    "electron-store": "^4.0.0",
-    "electron-updater": "^4.2.0",
+    "drivelist": "^12.0.2",
+    "electron-context-menu": "^3.6.1",
+    "electron-debug": "^3.2.0",
+    "electron-is-dev": "^2.0.0",
+    "electron-store": "^8.2.0",
+    "electron-updater": "^6.3.9",
     "electron-window-state": "^5.0.3",
-    "extract-zip": "^1.6.7",
-    "lodash": "^4.17.15",
-    "mkdirp": "^0.5.1",
-    "node-abi": "^2.13.0",
-    "rimraf": "^3.0.0",
-    "xml2js": "^0.4.22"
+    "extract-zip": "^1.7.0",
+    "lodash": "^4.17.21",
+    "mkdirp": "^0.5.6",
+    "rimraf": "^3.0.2",
+    "xml2js": "^0.6.2"
   },
   "engines": {
-    "node": "^13"
+    "node": ">=18"
   },
-  "electronVersion": "^6"
+  "electronVersion": "^45.6.1"
 }

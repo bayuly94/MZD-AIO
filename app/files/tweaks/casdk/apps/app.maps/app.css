@@ -1,0 +1,205 @@
+[app="app.maps"] .maps-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #e5e3df;
+  font-family: "Tipperary", Arial, sans-serif;
+  user-select: none;
+}
+
+[app="app.maps"] .maps-tiles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+[app="app.maps"] .maps-tile {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+}
+
+[app="app.maps"].maps-dark .maps-tile {
+  filter: invert(90%) hue-rotate(180deg) saturate(1.15) brightness(0.95) contrast(1.05);
+}
+
+[app="app.maps"] .maps-marker {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+[app="app.maps"] .maps-marker-halo {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(26, 115, 232, 0.2);
+}
+
+[app="app.maps"] .maps-marker-arrow {
+  position: absolute;
+  left: 15px;
+  top: 0px;
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 11px solid #1a73e8;
+}
+
+[app="app.maps"] .maps-marker-dot {
+  position: absolute;
+  left: 13px;
+  top: 13px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #1a73e8;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+}
+
+[app="app.maps"] .maps-hud {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  background: #ffffff;
+  color: #202124;
+  padding: 8px 14px;
+  border-radius: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  z-index: 10;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+[app="app.maps"] .maps-speed {
+  font-size: 22px;
+  font-weight: bold;
+  line-height: 24px;
+  color: #202124;
+}
+
+[app="app.maps"] .maps-speed small {
+  font-size: 11px;
+  font-weight: normal;
+  color: #5f6368;
+  margin-left: 1px;
+}
+
+[app="app.maps"] .maps-info {
+  font-size: 11px;
+  color: #5f6368;
+  border-left: 1px solid #e8eaed;
+  padding-left: 8px;
+}
+
+[app="app.maps"] .maps-controls {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 10;
+}
+
+[app="app.maps"] .maps-zoom-group {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+
+[app="app.maps"] .maps-zoom-group .maps-btn {
+  width: 40px;
+  height: 40px;
+  background: #ffffff;
+  color: #5f6368;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 40px;
+}
+
+[app="app.maps"] .maps-zoom-group .maps-zoom-in {
+  border-bottom: 1px solid #e8eaed;
+}
+
+[app="app.maps"] .maps-btn {
+  width: 42px;
+  height: 42px;
+  background: #ffffff;
+  color: #5f6368;
+  border: 0;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 42px;
+  text-align: center;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+
+[app="app.maps"] .maps-btn.maps-recenter,
+[app="app.maps"] .maps-btn.maps-cache,
+[app="app.maps"] .maps-btn.maps-theme {
+  font-size: 11px;
+  letter-spacing: 0.3px;
+}
+
+[app="app.maps"] .maps-btn.active {
+  color: #1a73e8;
+}
+
+[app="app.maps"].maps-dark .maps-container {
+  background: #1a1c1e;
+}
+
+[app="app.maps"].maps-dark .maps-hud,
+[app="app.maps"].maps-dark .maps-zoom-group,
+[app="app.maps"].maps-dark .maps-btn {
+  background: #202124;
+  color: #e8eaed;
+}
+
+[app="app.maps"].maps-dark .maps-speed {
+  color: #e8eaed;
+}
+
+[app="app.maps"].maps-dark .maps-speed small,
+[app="app.maps"].maps-dark .maps-info {
+  color: #9aa0a6;
+  border-left-color: #3c4043;
+}
+
+[app="app.maps"].maps-dark .maps-zoom-group .maps-zoom-in {
+  border-bottom-color: #3c4043;
+}
+
+[app="app.maps"].maps-dark .maps-btn.active {
+  color: #8ab4f8;
+}

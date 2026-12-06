@@ -518,11 +518,23 @@ function buildTweak (user) {
     addTweakDir('FuelConsumptionTweak', true)
   }
   if (user.options.includes(25)) {
-    if (user.aaHUD) {
-      addTweakDir('androidauto', true, replaceInFile, `${tmpdir}/config/androidauto/data_persist/dev/bin/headunit-wrapper`, `DEBUG=0`, `DEBUG=1`)
-    } else {
-      addTweakDir('androidauto', true)
-    }
+    addTweakDir('androidauto', true, () => {
+      if (user.aaHUD) {
+        replaceInFile(`${tmpdir}/config/androidauto/data_persist/dev/bin/headunit-wrapper`, `DEBUG=0`, `DEBUG=1`)
+      }
+      const headunitJsonPath = `${tmpdir}/config/androidauto/data_persist/dev/bin/headunit.json`
+      const phoneIp = (user.aaPhoneIp && /^\d{1,3}(\.\d{1,3}){3}$/.test(user.aaPhoneIp.trim()))
+        ? user.aaPhoneIp.trim()
+        : '192.168.43.1'
+      const headunitConfig = {
+        launchOnDevice: user.aaLaunchOnDevice !== false,
+        carGPS: !user.aaCarGPS,
+        wifiTransport: Boolean(user.aaWifi),
+        phoneIpAddress: phoneIp,
+        reverseGPS: Boolean(!user.aaCarGPS && user.aaBetaVer)
+      }
+      fs.writeFileSync(headunitJsonPath, JSON.stringify(headunitConfig, null, 4) + '\n')
+    })
     addTweak('25_androidauto-i.txt')
     if (user.aaCarGPS) {
       addTweak('25_androidautocargps.txt')
@@ -1119,7 +1131,7 @@ async function usbDrives () {
       for (var j = 0; j < usb.length; j++) {
         var mpLoc = (process.platform === 'win32') ? `${usb[j].mp.replace(/\\/g, '')}` : `${usb[j].mp}`
         lst += `<h4><strong>${mpLoc}</strong> ${usb[j].desc} `
-        lst += `<button class="w3-round w3-btn w3-ripple w3-hover-indigo w3-border w3-hover-border-pink w3-large" title='${langObj.popupMsgs[5].msg} ${mpLoc.replace(':', '')}' onclick="shell.openItem('${mpLoc}')"></span><span class="icon-usb2"></span> ${langObj.popupMsgs[5].msg} ${mpLoc.replace(':', '')}</button></h4>`
+        lst += `<button class="w3-round w3-btn w3-ripple w3-hover-indigo w3-border w3-hover-border-pink w3-large" title='${langObj.popupMsgs[5].msg} ${mpLoc.replace(':', '')}' onclick="shell.openPath('${mpLoc}')"></span><span class="icon-usb2"></span> ${langObj.popupMsgs[5].msg} ${mpLoc.replace(':', '')}</button></h4>`
         appendAIOlog(`<li style='color:#005182'>Found USB Drive #${j + 1} - ${mpLoc} ${usb[j].desc}</li>`)
       }
       lst += `<h5><b>${langObj.popupMsgs[8].msg}:</b></h5>${langObj.popupMsgs[2].msg}`
@@ -1156,7 +1168,7 @@ async function usbDrives () {
       }
       var mpLocation = (process.platform === 'win32') ? `${usb[0].mp.replace(/\\/g, '/')}` : `${usb[0].mp}`
       lst += `<b>${langObj.popupMsgs[7].msg} ${mpLocation.replace(/[\/:]/g, '')}?</b><br>${langObj.popupMsgs[2].msg}`
-      lst += `<button class="w3-large w3-blue-grey w3-btn w3-ripple w3-hover-teal w3-border w3-border-orange w3-large w3-display-bottomleft" style="margin-bottom: -55px;margin-left: 10px;" title='${langObj.popupMsgs[5].msg}' onclick="shell.openItem('${mpLocation}')"></span><span class="icon-usb3"></span> ${langObj.popupMsgs[5].msg}</button>`
+      lst += `<button class="w3-large w3-blue-grey w3-btn w3-ripple w3-hover-teal w3-border w3-border-orange w3-large w3-display-bottomleft" style="margin-bottom: -55px;margin-left: 10px;" title='${langObj.popupMsgs[5].msg}' onclick="shell.openPath('${mpLocation}')"></span><span class="icon-usb3"></span> ${langObj.popupMsgs[5].msg}</button>`
       lst += `<label class="delCopyLabel w3-display-bottomright"><input type="checkbox" id="rmCpDirCheck" class="w3-check">${langObj.popupMsgs[21].msg}</label>`
       bootbox.confirm({
         title: `Copy files to USB drive?`,
@@ -1308,7 +1320,7 @@ function finishedMessage (mp) {
       cleanCopyDir()
       cp2usb = ''
     }
-    openUSB = `<h3><button class="w3-round-large w3-amber w3-btn w3-ripple w3-hover-blue w3-large w3-border w3-border-pink" title='${langObj.popupMsgs[5].msg}' onclick="shell.openItem('${process.platform === 'win32' ? mp.replace(/\\/g, '/') : mp}')"></span><span class="icon-usb3"></span>${langObj.popupMsgs[5].msg} ${mp.replace(/\\/g, '/')}</button></h3>`
+    openUSB = `<h3><button class="w3-round-large w3-amber w3-btn w3-ripple w3-hover-blue w3-large w3-border w3-border-pink" title='${langObj.popupMsgs[5].msg}' onclick="shell.openPath('${process.platform === 'win32' ? mp.replace(/\\/g, '/') : mp}')"></span><span class="icon-usb3"></span>${langObj.popupMsgs[5].msg} ${mp.replace(/\\/g, '/')}</button></h3>`
   }
   bootbox.hideAll()
   if (errFlag) {
@@ -1356,6 +1368,8 @@ function casdkAppOptions (apps, inst) {
   casdkapps += (apps.simpledashboard) ? `1\n` : `0\n`
   casdkapps += `APPGPSSPEED=`
   casdkapps += (apps.gpsspeed) ? `1\n` : `0\n`
+  casdkapps += `APPMAPS=`
+  casdkapps += (apps.maps) ? `1\n` : `0\n`
   casdkapps += `APPMULTIDASH=`
   casdkapps += (apps.multidash) ? `1\n` : `0\n`
   casdkapps += `APPVDD=`
@@ -1382,6 +1396,7 @@ function casdkAppOptions (apps, inst) {
     mkdirp.sync(`${tmpdir}/casdk/apps`)
     addCASDKapp(apps.simpledashboard, 'simpledashboard')
     addCASDKapp(apps.gpsspeed, 'gpsspeed')
+    addCASDKapp(apps.maps, 'maps')
     addCASDKapp(apps.multidash, 'multidash')
     addCASDKapp(apps.vdd, 'vdd')
     addCASDKapp(apps.devtools, 'devtools')

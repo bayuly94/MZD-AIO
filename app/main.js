@@ -20,6 +20,8 @@ const Tray = electron.Tray
 const ipc = electron.ipcMain
 const nativeImage = electron.nativeImage
 const crashReporter = electron.crashReporter
+const remoteMain = require('@electron/remote/main')
+remoteMain.initialize()
 // Manage unhandled exceptions as early as possible
 process.on('uncaughtException', (e) => {
   console.error(`Caught unhandled exception: ${e}`)
@@ -38,6 +40,7 @@ const backgroundDir = path.resolve(path.join(`${__dirname}`, `../background-imag
 const defaultDir = path.join(backgroundDir, 'default/')
 const blankAlbumArtDir = path.join(backgroundDir, 'blank-album-art/')
 const Config = require('electron-store')
+Config.initRenderer()
 const persistantData = new Config({ 'name': 'aio-persist' })
 const userThemes = new Config({ 'name': 'user-themes' })
 const gotTheLock = app.requestSingleInstanceLock()
@@ -75,7 +78,7 @@ crashReporter.start({
   companyName: 'Trevelopment',
   submitURL: 'https://trevelopment.com/crash/bin/mini-breakpad-server',
   uploadToServer: true,
-  extra: persistantData.store
+  extra: Object.fromEntries(Object.entries(persistantData.store).map(([k, v]) => [k, String(v)]))
 })
 if (isDev) {
   console.info('Running in development')
@@ -139,16 +142,18 @@ function initialize () {
       'icon': favicon,
       'webPreferences': {
         'nodeIntegration': pjson.config.nodeIntegration || true, // Disabling node integration allows to use libraries such as jQuery/React, etc
+        'contextIsolation': false,
         'nodeIntegrationInSubFrames': false,
         'preload': path.resolve(path.join(__dirname, 'preload.js'))
       }
     })
+    remoteMain.enable(win.webContents)
     mainWindowState.manage(win)
     // Remove file:// if you need to load http URLs
     win.loadURL(`file://${__dirname}/${pjson.config.url}`, {})
     win.on('closed', onClosed)
     win.on('unresponsive', function () {
-      var unresponsiveClose = dialog.showMessageBox({
+      dialog.showMessageBox({
         type: 'warning',
         title: 'Unresponsive',
         detail: '',
@@ -156,11 +161,12 @@ function initialize () {
         buttons: ['Close', 'Wait'],
         defaultId: 0,
         cancelId: 1
+      }).then(({ response }) => {
+        if (response === 0) {
+          win.close()
+          app.quit()
+        }
       })
-      if (unresponsiveClose === 0) {
-        win.close()
-        app.quit()
-      }
     })
     if (!isDev) {
       win.setMenuBarVisibility(false)
@@ -325,8 +331,13 @@ function initialize () {
       width: 600,
       height: 600,
       icon: favicon,
-      resizable: false
+      resizable: false,
+      webPreferences: {
+        nodeIntegration: true,
+        contextIsolation: false
+      }
     })
+    remoteMain.enable(infoWindow.webContents)
     infoWindow.loadURL(`file://${__dirname}/views/info.html`)
     infoWindow.on('closed', () => {
       infoWindow = null
@@ -352,9 +363,11 @@ function initialize () {
       resizable: true,
       'webPreferences': {
         'nodeIntegration': pjson.config.nodeIntegration || true,
+        'contextIsolation': false,
         'preload': path.resolve(path.join(__dirname, 'preload.js'))
       }
     })
+    remoteMain.enable(imageJoin.webContents)
     imageJoin.loadURL(`file://${__dirname}/views/joiner.html#joiner`)
     imageJoin.on('did-finish-load', () => {})
     ipc.on('bg-prev', () => {
@@ -442,16 +455,16 @@ ipc.on('open-file-default', function (event) {
   // openBGFolder(defaultDir, event)
 })
 
-function openBGFolder (path, event) {
+function openBGFolder (bgPath, event) {
   dialog.showOpenDialog({
     title: 'MZD-AIO-TI | Background Image Will Be Resized To: 800 px X 480 px and converted to png format.',
     properties: ['openFile'],
-    defaultPath: path,
+    defaultPath: bgPath,
     filters: [
       { name: 'Background Image', extensions: ['png', 'jpg', 'jpeg'] }
     ]
-  }, function (files) {
-    if (files) { event.sender.send('selected-bg', files) }
+  }).then(({ canceled, filePaths }) => {
+    if (!canceled && filePaths && filePaths.length) { event.sender.send('selected-bg', filePaths) }
   })
 }
 ipc.on('open-offscreen-bg', function (event) {
@@ -462,8 +475,8 @@ ipc.on('open-offscreen-bg', function (event) {
     filters: [
       { name: 'Off Screen Background Image', extensions: ['png', 'jpg', 'jpeg'] }
     ]
-  }, function (files) {
-    if (files) { event.sender.send('selected-offscreen-bg', files) }
+  }).then(({ canceled, filePaths }) => {
+    if (!canceled && filePaths && filePaths.length) { event.sender.send('selected-offscreen-bg', filePaths) }
   })
 })
 ipc.on('open-offscreen-default', function (event) {
@@ -483,8 +496,8 @@ ipc.on('open-file-blnk-art', function (event) {
     filters: [
       { name: 'Blank Album Art', extensions: ['png', 'jpg', 'jpeg'] }
     ]
-  }, function (files) {
-    if (files) { event.sender.send('selected-album-art', files) }
+  }).then(({ canceled, filePaths }) => {
+    if (!canceled && filePaths && filePaths.length) { event.sender.send('selected-album-art', filePaths) }
   })
 })
 ipc.on('bg-no-resize', (event, arg) => {
@@ -494,9 +507,9 @@ ipc.on('bg-no-resize', (event, arg) => {
     filters: [
       { name: 'Background Image', extensions: ['png', 'jpg', 'jpeg'] }
     ]
-  }, function (files) {
-    if (files) {
-      event.sender.send('selected-joined-bg', files)
+  }).then(({ canceled, filePaths }) => {
+    if (!canceled && filePaths && filePaths.length) {
+      event.sender.send('selected-joined-bg', filePaths)
     }
   })
 })
@@ -508,9 +521,9 @@ function openThemeDialog (event) {
   dialog.showOpenDialog({
     title: 'MZD-AIO-TI | Choose The JCI Folder From Any Theme Package.',
     properties: ['openDirectory']
-  }, function (files) {
-    if (files) {
-      event.sender.send('custom-theme', files)
+  }).then(({ canceled, filePaths }) => {
+    if (!canceled && filePaths && filePaths.length) {
+      event.sender.send('custom-theme', filePaths)
     } else {
       console.log('No Folder Selected')
     }

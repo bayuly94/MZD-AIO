@@ -3,12 +3,12 @@
 
 const path = require('path')
 const cp = require('child_process')
-const remote = require('electron').remote
+const remote = require('@electron/remote')
 const app = remote.app
 const dialog = remote.dialog
-const isDev = require('electron-is-dev')
+const isDev = !app.isPackaged
 const aaPatchPath = path.resolve((isDev ? path.resolve(`${__dirname}`, '../../') : path.dirname(process.execPath)), 'resources/adb/')
-const aaPatcher = path.join(aaPatchPath, 'adb.exe')
+const aaPatcher = process.platform === 'win32' ? path.join(aaPatchPath, 'adb.exe') : 'adb'
 var apk2Patch = null
 
 // Run AA+Patcher
@@ -45,7 +45,7 @@ module.exports = function AAPatcher (apk, done) {
 
 function copyAPK (apk) {
   snackbar(`Device Found, Copying APK...`)
-  var adb = cp.spawn(aaPatcher, ['push', apk, 'mnt/sdcard/AIO-IN.apk'], { detached: true })
+  var adb = cp.spawn(aaPatcher, ['push', apk, '/sdcard/AIO-IN.apk'], { detached: true })
   adb.stdout.on('data', (data) => {
     // console.log(`stdout: ${data}`)
     if (data.indexOf('error:') > 0) {
@@ -73,7 +73,7 @@ function copyAPK (apk) {
 function applyPatch () {
   // patch to run:
   // adb shell pm install -i "com.android.vending" -r /path-to-your-app/file.apk
-  var adb = cp.spawn(aaPatcher, ['shell', 'pm', 'install', '-i', 'com.android.vending', '-r', 'mnt/sdcard/AIO-IN.apk'], { detached: true })
+  var adb = cp.spawn(aaPatcher, ['shell', 'pm', 'install', '-i', 'com.android.vending', '-r', '/sdcard/AIO-IN.apk'], { detached: true })
   adb.stdout.on('data', (data) => {
     console.log(`stdout: ${data}`)
   })
@@ -86,12 +86,12 @@ function applyPatch () {
     cleanApkFile()
   })
   adb.on('error', (err) => {
-    dialog.showErrorBox('Error Patching APK.', err)
+    dialog.showErrorBox('Error Patching APK.', err && err.message ? err.message : String(err))
   })
 }
 
 function cleanApkFile () {
-  var adb = cp.spawn(aaPatcher, ['shell', 'rm', '-f', 'mnt/sdcard/AIO-IN.apk'], { detached: true })
+  var adb = cp.spawn(aaPatcher, ['shell', 'rm', '-f', '/sdcard/AIO-IN.apk'], { detached: true })
   adb.stdout.on('data', (data) => {
     console.log(`stdout: ${data}`)
   })

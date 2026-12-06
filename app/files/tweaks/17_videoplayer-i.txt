@@ -14,7 +14,7 @@ then
 fi
 
 ### Kills all WebSocket daemons
-pkill websocketd
+killall -q websocketd || pkill websocketd 2>/dev/null || true
 
 # Remove previous files
 rm -fr /jci/gui/apps/_videoplayer

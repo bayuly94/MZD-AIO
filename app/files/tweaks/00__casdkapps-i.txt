@@ -78,12 +78,21 @@ then
   log_message "===                    Added Terminal Startup                         ==="
 fi
 
+# Set up maps offline USB cache bridge
+if [ ${APPMAPS} -eq 1 ] && ! grep -Fq "maps.sh" ${STAGE_WIFI}
+then
+  echo '### Maps' >> ${STAGE_WIFI}
+  echo 'sh /jci/gui/apps/custom/apps/app.maps/maps.sh &' >> ${STAGE_WIFI}
+  log_message "===                      Added Maps Startup                           ==="
+fi
+
 add_casdk_app "${APPTERMINAL}" "terminal"
 add_casdk_app "${APPSIMPLEDASHBOARD}" "simpledashboard"
 add_casdk_app "${APPSIMPLESPEEDO}" "simplespeedo"
 add_casdk_app "${APPVDD}" "vdd"
 add_casdk_app "${APPMULTIDASH}" "multidash"
 add_casdk_app "${APPGPSSPEED}" "gpsspeed"
+add_casdk_app "${APPMAPS}" "maps"
 add_casdk_app "${APPBG}" "background"
 add_casdk_app "${APPDEVTOOLS}" "devtools"
 add_casdk_app "${APPCLOCK}" "clock"

@@ -20,7 +20,7 @@
     "url": "https://github.com/Trevelopment/MZD-AIO/issues"
   },
   "engines": {
-    "node": "^13"
+    "node": ">=18"
   },
   "keywords": [
     "Mazda",
@@ -58,7 +58,7 @@
     "release": "electron-builder",
     "postbuild": "node build/target.js --clean",
     "xinstall": "cd app && ncu -u --packageFile package.json && ncu -a --packageFile package.json && npm i && cd .. && ncu -u --packageFile package.json && ncu -a --packageFile package.json && npm i",
-    "postinstall": "electron-builder install-app-deps && cd app && sh ../node_modules/.bin/electron-rebuild && cd .. && sh ./node_modules/.bin/electron-rebuild"
+    "postinstall": "electron-builder install-app-deps"
   },
   "standard": {
     "globals": [
@@ -165,32 +165,28 @@
     "chai": "^4.2.0",
     "chai-as-promised": "^7.1.1",
     "dependency-check": "^4.1.0",
-    "devtron": "^1",
-    "electron": "^6.1.9",
-    "electron-builder": "^21.2.0",
-    "electron-debug": "^3.0.1",
-    "electron-is-dev": "^1.2.0",
-    "electron-rebuild": "^1.10.1",
-    "mocha": "^6.2.3",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "electron-debug": "^3.2.0",
+    "electron-is-dev": "^2.0.0",
+    "mocha": "^10.8.2",
     "rimraf": "^3.0.2",
-    "shelljs": "^0.8.3",
-    "spectron": "^8.0.0",
+    "shelljs": "^0.8.5",
     "standard": "^13.1.0"
   },
   "dependencies": {
+    "@electron/remote": "^2.1.4",
     "appender": "0.0.2",
     "bluebird-lst": "^1.0.9",
     "copy-dir": "^1.2.0",
     "crlf": "^1.1.1",
-    "drivelist": "^8.0.10",
-    "electron-context-menu": "^0.14.0",
-    "electron-image-resize": "^1.2.4",
-    "electron-store": "^4.0.0",
+    "drivelist": "^12.0.2",
+    "electron-context-menu": "^3.6.1",
+    "electron-store": "^8.2.0",
     "extract-zip": "^1.7.0",
     "global": "^4.3.2",
-    "jquery": "^3.4.1",
-    "mkdirp": "^0.5.5",
-    "node-abi": "^2.15.0",
-    "xml2js": "^0.4.23"
+    "jquery": "^3.7.1",
+    "mkdirp": "^0.5.6",
+    "xml2js": "^0.6.2"
   }
 }
