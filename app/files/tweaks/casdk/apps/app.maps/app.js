@@ -422,8 +422,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   updateHud: function() {
     if (!this.hudEl) return;
     this.hudEl.find('.maps-speed-val').text(this.speed);
-    var srcTag = this.usbReady ? 'USB' : 'OSM';
-    this.hudEl.find('.maps-info').text('Z' + this.zoom + ' · ' + srcTag);
+    var infoText = this.usbReady ? ('Z' + this.zoom + ' · USB') : ('Z' + this.zoom);
+    this.hudEl.find('.maps-info').text(infoText);
     this.controlsEl.find('.maps-recenter').toggleClass('active', this.followGps);
     this.controlsEl.find('.maps-cache').toggleClass('active', this.usbReady);
   },
