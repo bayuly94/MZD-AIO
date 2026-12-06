@@ -50,6 +50,10 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.theme = this.getAutoTheme();
     this.queuedTiles = {};
     this.activeTiles = {};
+    this.anchorX = null;
+    this.anchorY = null;
+    this.anchorZ = null;
+    this.anchorTheme = null;
     this.ws = null;
     this.dragState = null;
 
@@ -105,7 +109,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       var now = (new Date()).getTime();
       var dt = Math.min(0.1, (now - lastTs) / 1000);
       lastTs = now;
-      var k = 1 - Math.exp(-6 * dt);
+      var k = 1 - Math.exp(-3.5 * dt);
       var changed = false;
       if (self.followGps && self.gpsLat !== null && self.gpsLon !== null) {
         var dLat = self.gpsLat - self.centerLat;
@@ -122,7 +126,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
         changed = true;
       }
       if (changed) {
-        self.renderMap();
+        self.renderMap(true);
       }
       raf(tick);
     }
@@ -392,16 +396,26 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
   updateViewTransform: function() {
     if (!this.tileLayer) return;
+    var w = this.root.width() || 800;
+    var h = this.root.height() || 480;
+    var z = this.zoom;
+    var centerTileX = this.lon2tileX(this.centerLon, z);
+    var centerTileY = this.lat2tileY(this.centerLat, z);
+    var ax = (this.anchorX !== null) ? this.anchorX : Math.floor(centerTileX);
+    var ay = (this.anchorY !== null) ? this.anchorY : Math.floor(centerTileY);
+    var shiftX = (-(centerTileX - ax) * 256).toFixed(2);
+    var shiftY = (-(centerTileY - ay) * 256).toFixed(2);
     var rot = this.getCurrentRotation();
-    if (rot !== 0) {
-      this.tileLayer.css('transform', 'rotate(' + rot + 'deg) scale(1.25)');
-    } else {
-      this.tileLayer.css('transform', 'none');
-    }
+    var scaleFactor = (rot !== 0) ? 1.25 : 1;
+    var rotStr = rot.toFixed(2);
+    this.tileLayer.css(
+      'transform',
+      'rotate(' + rotStr + 'deg) scale(' + scaleFactor + ') translate3d(' + shiftX + 'px, ' + shiftY + 'px, 0)'
+    );
     if (this.controlsEl) {
-      this.controlsEl.find('.maps-rotate svg').css('transform', 'rotate(' + rot + 'deg)');
+      this.controlsEl.find('.maps-rotate svg').css('transform', 'rotate(' + rotStr + 'deg)');
     }
-    this.updateMarker();
+    this.updateMarker(w, h, centerTileX, centerTileY);
   },
 
   getAutoTheme: function() {
@@ -951,35 +965,37 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.renderMap();
   },
 
-  renderMap: function() {
+  renderMap: function(lightUpdate) {
     if (!this.tileLayer) return;
 
     var self = this;
-
-    setInterval(function() {
-      if (!self.autoTheme) return;
-      var nextTheme = self.getAutoTheme();
-      if (nextTheme !== self.theme) {
-        self.theme = nextTheme;
-        self.applyTheme();
-        self.renderMap();
-      }
-    }, 60000);
     var w = this.root.width() || 800;
-    var h = this.root.height() || 416;
+    var h = this.root.height() || 480;
     var z = this.zoom;
     var maxTile = Math.pow(2, z);
 
     var centerTileX = this.lon2tileX(this.centerLon, z);
     var centerTileY = this.lat2tileY(this.centerLat, z);
 
-    var baseX = Math.floor(centerTileX);
-    var baseY = Math.floor(centerTileY);
+    var needReanchor = !lightUpdate ||
+      this.anchorX === null ||
+      this.anchorZ !== z ||
+      this.anchorTheme !== this.theme ||
+      Math.abs(centerTileX - this.anchorX) > 1.25 ||
+      Math.abs(centerTileY - this.anchorY) > 1.25;
 
-    var offsetX = w / 2 - (centerTileX - baseX) * 256;
-    var offsetY = h / 2 - (centerTileY - baseY) * 256;
+    if (!needReanchor) {
+      this.updateViewTransform();
+      this.updateHud();
+      return;
+    }
 
-    var pad = (self.manualAngle !== null || self.headingUp) ? 260 : 0;
+    this.anchorX = Math.floor(centerTileX);
+    this.anchorY = Math.floor(centerTileY);
+    this.anchorZ = z;
+    this.anchorTheme = this.theme;
+
+    var pad = (self.manualAngle !== null || self.headingUp) ? 320 : 128;
     var cols = Math.ceil((w + pad * 2) / 256) + 2;
     var rows = Math.ceil((h + pad * 2) / 256) + 2;
     var halfC = Math.floor(cols / 2);
@@ -989,19 +1005,17 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
     for (var dx = -halfC; dx <= halfC; dx++) {
       for (var dy = -halfR; dy <= halfR; dy++) {
-        var tx = ((baseX + dx) % maxTile + maxTile) % maxTile;
-        var ty = baseY + dy;
+        var tx = ((this.anchorX + dx) % maxTile + maxTile) % maxTile;
+        var ty = this.anchorY + dy;
         if (ty < 0 || ty >= maxTile) continue;
 
-        var px = +(offsetX + dx * 256).toFixed(2);
-        var py = +(offsetY + dy * 256).toFixed(2);
-        if (px + 256 < -pad || px > w + pad || py + 256 < -pad || py > h + pad) continue;
+        var px = Math.round(w / 2 + dx * 256);
+        var py = Math.round(h / 2 + dy * 256);
 
-        var key = z + '/' + tx + '/' + ty;
+        var key = self.theme + '/' + z + '/' + tx + '/' + ty + '/' + dx + '/' + dy;
         needed[key] = true;
 
         if (self.activeTiles[key]) {
-          self.activeTiles[key].css({ left: px + 'px', top: py + 'px' });
           continue;
         }
 
@@ -1015,10 +1029,10 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
             var minZ = Math.max(8, tileZ - 6);
             if (!self.usbReady || parentZ < minZ) return;
             var scale = Math.pow(2, tileZ - parentZ);
-            var px = Math.floor(tileX / scale);
-            var py = Math.floor(tileY / scale);
-            var subX = tileX - px * scale;
-            var subY = tileY - py * scale;
+            var ppx = Math.floor(tileX / scale);
+            var ppy = Math.floor(tileY / scale);
+            var subX = tileX - ppx * scale;
+            var subY = tileY - ppy * scale;
             img.off('error').on('error', function() {
               tryOverzoom(parentZ - 1);
             });
@@ -1028,7 +1042,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
               left: (-subX * 256) + 'px',
               top: (-subY * 256) + 'px'
             });
-            img.attr('src', 'file://' + self.usbMount + '/maps/tiles/' + parentZ + '/' + px + '/' + py + '.png');
+            img.attr('src', 'file://' + self.usbMount + '/maps/tiles/' + parentZ + '/' + ppx + '/' + ppy + '.png');
           }
 
           if (self.usbReady) {
@@ -1062,19 +1076,19 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       }
     }
 
-    this.updateMarker();
+    this.updateViewTransform();
     this.updateHud();
   },
 
-  updateMarker: function() {
+  updateMarker: function(w, h, cX, cY) {
     if (!this.markerEl) return;
-    var w = this.root.width() || 800;
-    var h = this.root.height() || 416;
+    w = w || this.root.width() || 800;
+    h = h || this.root.height() || 480;
     var lat = this.gpsLat !== null ? this.gpsLat : this.centerLat;
     var lon = this.gpsLon !== null ? this.gpsLon : this.centerLon;
 
-    var cX = this.lon2tileX(this.centerLon, this.zoom);
-    var cY = this.lat2tileY(this.centerLat, this.zoom);
+    cX = (cX !== undefined) ? cX : this.lon2tileX(this.centerLon, this.zoom);
+    cY = (cY !== undefined) ? cY : this.lat2tileY(this.centerLat, this.zoom);
     var mX = this.lon2tileX(lon, this.zoom);
     var mY = this.lat2tileY(lat, this.zoom);
 
@@ -1090,11 +1104,6 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       var ry = (py - h / 2) * scaleFactor;
       px = w / 2 + rx * Math.cos(rad) - ry * Math.sin(rad);
       py = h / 2 + rx * Math.sin(rad) + ry * Math.cos(rad);
-      var rotStr = rot.toFixed(2);
-      this.tileLayer.css('transform', 'rotate(' + rotStr + 'deg) scale(1.25)');
-      if (this.controlsEl) {
-        this.controlsEl.find('.maps-rotate svg').css('transform', 'rotate(' + rotStr + 'deg)');
-      }
     }
 
     this.markerEl.css({
