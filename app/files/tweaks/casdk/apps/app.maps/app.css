@@ -165,7 +165,6 @@
 }
 
 [app="app.maps"] .maps-btn.maps-recenter,
-[app="app.maps"] .maps-btn.maps-cache,
 [app="app.maps"] .maps-btn.maps-theme {
   font-size: 11px;
   letter-spacing: 0.3px;
