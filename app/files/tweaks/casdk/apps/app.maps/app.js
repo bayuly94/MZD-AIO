@@ -40,6 +40,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.selectedZRange = [12, 15];
     this.offlinePlaces = this.PRESETS.slice(0);
     this.autoTheme = true;
+    this.is25D = true;
     this.theme = this.getAutoTheme();
     this.queuedTiles = {};
     this.activeTiles = {};
@@ -48,6 +49,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
     this.buildUI();
     this.applyTheme();
+    this.applyViewMode();
     this.bindEvents();
     this.initShellBridge();
     this.renderMap();
@@ -254,6 +256,32 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     }
   },
 
+  applyViewMode: function() {
+    if (this.canvas) {
+      this.canvas.toggleClass('maps-25d', this.is25D);
+    }
+    if (this.controlsEl) {
+      this.controlsEl.find('.maps-viewmode').text(this.is25D ? '2.5D' : '2D').toggleClass('active', this.is25D);
+    }
+    this.updateViewTransform();
+  },
+
+  toggleViewMode: function() {
+    this.is25D = !this.is25D;
+    this.applyViewMode();
+  },
+
+  updateViewTransform: function() {
+    if (!this.tileLayer) return;
+    if (this.is25D) {
+      var rot = this.followGps ? -Math.round(this.heading) : 0;
+      this.tileLayer.css('transform', 'perspective(620px) rotateX(46deg) rotateZ(' + rot + 'deg) scale(1.42)');
+    } else {
+      this.tileLayer.css('transform', 'none');
+    }
+    this.updateMarker();
+  },
+
   getAutoTheme: function() {
     var h = (new Date()).getHours();
     return (h >= 18 || h < 6) ? 'dark' : 'light';
@@ -289,6 +317,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   buildUI: function() {
     this.root = $('<div class="maps-container"></div>').appendTo(this.canvas);
     this.tileLayer = $('<div class="maps-tiles"></div>').appendTo(this.root);
+    $('<div class="maps-horizon"></div>').appendTo(this.root);
     this.markerEl = $('<div class="maps-marker"><div class="maps-marker-halo"></div><div class="maps-marker-arrow"></div><div class="maps-marker-dot"></div></div>').appendTo(this.root);
 
     this.hudEl = $(
@@ -300,6 +329,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
     this.controlsEl = $(
       '<div class="maps-controls">' +
+        '<button type="button" class="maps-btn maps-viewmode" title="Toggle 2D/2.5D">2.5D</button>' +
         '<button type="button" class="maps-btn maps-theme" title="Toggle Day/Night"></button>' +
         '<button type="button" class="maps-btn maps-recenter" title="Center on GPS">' + this.GPS_ICON + '</button>' +
         '<div class="maps-zoom-group">' +
@@ -529,6 +559,10 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       e.stopPropagation();
       self.setZoom(self.zoom - 1);
     });
+    this.controlsEl.find('.maps-viewmode').on('click', function(e) {
+      e.stopPropagation();
+      self.toggleViewMode();
+    });
     this.controlsEl.find('.maps-theme').on('click', function(e) {
       e.stopPropagation();
       self.toggleTheme();
@@ -635,6 +669,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       this.centerLat = this.gpsLat;
       this.centerLon = this.gpsLon;
     }
+    this.updateViewTransform();
     this.renderMap();
   },
 
@@ -766,11 +801,16 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
     var px = Math.round(w / 2 + (mX - cX) * 256);
     var py = Math.round(h / 2 + (mY - cY) * 256);
+    var markerRot = (this.is25D && this.followGps) ? 0 : Math.round(this.heading);
+
+    if (this.is25D && this.followGps) {
+      this.tileLayer.css('transform', 'perspective(620px) rotateX(46deg) rotateZ(' + (-Math.round(this.heading)) + 'deg) scale(1.42)');
+    }
 
     this.markerEl.css({
       left: px + 'px',
       top: py + 'px',
-      transform: 'translate(-50%, -50%) rotate(' + Math.round(this.heading) + 'deg)'
+      transform: 'translate(-50%, -50%) rotate(' + markerRot + 'deg)'
     });
   },
 
