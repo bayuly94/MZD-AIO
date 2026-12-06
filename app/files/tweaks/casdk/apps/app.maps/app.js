@@ -41,6 +41,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.offlinePlaces = this.PRESETS.slice(0);
     this.autoTheme = true;
     this.is25D = true;
+    this.headingUp = true;
     this.theme = this.getAutoTheme();
     this.queuedTiles = {};
     this.activeTiles = {};
@@ -184,6 +185,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   MOON_ICON: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
   GPS_ICON: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
   SEARCH_ICON: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>',
+  ROTATE_ICON: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 16 12 12 10 8 12 12 3"/><polygon points="12 21 16 12 12 14 8 12 12 21" opacity="0.4"/></svg>',
 
   PRESETS: [
     { name: 'Pulau Jawa', lat: -7.25, lon: 109.8, bbox: [-8.8, -5.9, 105.0, 114.6], z: [8, 12] },
@@ -262,6 +264,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     }
     if (this.controlsEl) {
       this.controlsEl.find('.maps-viewmode').text(this.is25D ? '2.5D' : '2D').toggleClass('active', this.is25D);
+      this.controlsEl.find('.maps-rotate').toggleClass('active', this.headingUp);
     }
     this.updateViewTransform();
   },
@@ -269,15 +272,26 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   toggleViewMode: function() {
     this.is25D = !this.is25D;
     this.applyViewMode();
+    this.renderMap();
+  },
+
+  toggleHeadingUp: function() {
+    this.headingUp = !this.headingUp;
+    this.applyViewMode();
   },
 
   updateViewTransform: function() {
     if (!this.tileLayer) return;
+    var rot = (this.headingUp && this.followGps) ? -Math.round(this.heading) : 0;
     if (this.is25D) {
-      var rot = this.followGps ? -Math.round(this.heading) : 0;
       this.tileLayer.css('transform', 'perspective(620px) rotateX(46deg) rotateZ(' + rot + 'deg) scale(1.42)');
+    } else if (rot !== 0) {
+      this.tileLayer.css('transform', 'rotate(' + rot + 'deg) scale(1.25)');
     } else {
       this.tileLayer.css('transform', 'none');
+    }
+    if (this.controlsEl) {
+      this.controlsEl.find('.maps-rotate svg').css('transform', 'rotate(' + rot + 'deg)');
     }
     this.updateMarker();
   },
@@ -329,6 +343,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
     this.controlsEl = $(
       '<div class="maps-controls">' +
+        '<button type="button" class="maps-btn maps-rotate" title="Toggle Heading-Up / North-Up">' + this.ROTATE_ICON + '</button>' +
         '<button type="button" class="maps-btn maps-viewmode" title="Toggle 2D/2.5D">2.5D</button>' +
         '<button type="button" class="maps-btn maps-theme" title="Toggle Day/Night"></button>' +
         '<button type="button" class="maps-btn maps-recenter" title="Center on GPS">' + this.GPS_ICON + '</button>' +
@@ -558,6 +573,10 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.controlsEl.find('.maps-zoom-out').on('click', function(e) {
       e.stopPropagation();
       self.setZoom(self.zoom - 1);
+    });
+    this.controlsEl.find('.maps-rotate').on('click', function(e) {
+      e.stopPropagation();
+      self.toggleHeadingUp();
     });
     this.controlsEl.find('.maps-viewmode').on('click', function(e) {
       e.stopPropagation();
@@ -802,10 +821,19 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
     var px = Math.round(w / 2 + (mX - cX) * 256);
     var py = Math.round(h / 2 + (mY - cY) * 256);
-    var markerRot = (this.is25D && this.followGps) ? 0 : Math.round(this.heading);
+    var rotateMap = this.headingUp && this.followGps;
+    var markerRot = rotateMap ? 0 : Math.round(this.heading);
 
-    if (this.is25D && this.followGps) {
-      this.tileLayer.css('transform', 'perspective(620px) rotateX(46deg) rotateZ(' + (-Math.round(this.heading)) + 'deg) scale(1.42)');
+    if (rotateMap) {
+      var rot = -Math.round(this.heading);
+      if (this.is25D) {
+        this.tileLayer.css('transform', 'perspective(620px) rotateX(46deg) rotateZ(' + rot + 'deg) scale(1.42)');
+      } else {
+        this.tileLayer.css('transform', 'rotate(' + rot + 'deg) scale(1.25)');
+      }
+      if (this.controlsEl) {
+        this.controlsEl.find('.maps-rotate svg').css('transform', 'rotate(' + rot + 'deg)');
+      }
     }
 
     this.markerEl.css({
