@@ -99,26 +99,34 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       }
     });
 
-    setInterval(function() {
+    var raf = window.requestAnimationFrame || function(fn) { return setTimeout(fn, 16); };
+    var lastTs = (new Date()).getTime();
+    function tick() {
+      var now = (new Date()).getTime();
+      var dt = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+      var k = 1 - Math.exp(-6 * dt);
       var changed = false;
       if (self.followGps && self.gpsLat !== null && self.gpsLon !== null) {
         var dLat = self.gpsLat - self.centerLat;
         var dLon = self.gpsLon - self.centerLon;
-        if (Math.abs(dLat) > 1e-7 || Math.abs(dLon) > 1e-7) {
-          self.centerLat += dLat * 0.28;
-          self.centerLon += dLon * 0.28;
+        if (Math.abs(dLat) > 1e-8 || Math.abs(dLon) > 1e-8) {
+          self.centerLat += dLat * k;
+          self.centerLon += dLon * k;
           changed = true;
         }
       }
       var dHead = ((self.targetHeading - self.heading + 540) % 360) - 180;
-      if (Math.abs(dHead) > 0.1) {
-        self.heading = (self.heading + dHead * 0.28 + 360) % 360;
+      if (Math.abs(dHead) > 0.02) {
+        self.heading = (self.heading + dHead * k + 360) % 360;
         changed = true;
       }
       if (changed) {
         self.renderMap();
       }
-    }, 50);
+      raf(tick);
+    }
+    raf(tick);
 
     this.subscribe(VehicleData.vehicle.speed, function(value) {
       var s = parseFloat(value);
@@ -379,7 +387,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
   getCurrentRotation: function() {
     if (this.manualAngle !== null) return this.manualAngle;
-    return this.headingUp ? -Math.round(this.heading) : 0;
+    return this.headingUp ? -this.heading : 0;
   },
 
   updateViewTransform: function() {
@@ -968,8 +976,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var baseX = Math.floor(centerTileX);
     var baseY = Math.floor(centerTileY);
 
-    var offsetX = Math.round(w / 2 - (centerTileX - baseX) * 256);
-    var offsetY = Math.round(h / 2 - (centerTileY - baseY) * 256);
+    var offsetX = w / 2 - (centerTileX - baseX) * 256;
+    var offsetY = h / 2 - (centerTileY - baseY) * 256;
 
     var pad = (self.manualAngle !== null || self.headingUp) ? 260 : 0;
     var cols = Math.ceil((w + pad * 2) / 256) + 2;
@@ -985,8 +993,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
         var ty = baseY + dy;
         if (ty < 0 || ty >= maxTile) continue;
 
-        var px = offsetX + dx * 256;
-        var py = offsetY + dy * 256;
+        var px = +(offsetX + dx * 256).toFixed(2);
+        var py = +(offsetY + dy * 256).toFixed(2);
         if (px + 256 < -pad || px > w + pad || py + 256 < -pad || py > h + pad) continue;
 
         var key = z + '/' + tx + '/' + ty;
@@ -1070,27 +1078,28 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var mX = this.lon2tileX(lon, this.zoom);
     var mY = this.lat2tileY(lat, this.zoom);
 
-    var px = Math.round(w / 2 + (mX - cX) * 256);
-    var py = Math.round(h / 2 + (mY - cY) * 256);
+    var px = w / 2 + (mX - cX) * 256;
+    var py = h / 2 + (mY - cY) * 256;
     var rot = this.getCurrentRotation();
     var scaleFactor = (rot !== 0) ? 1.25 : 1;
-    var markerRot = Math.round(this.heading) + rot;
+    var markerRot = +(this.heading + rot).toFixed(2);
 
     if (rot !== 0) {
       var rad = rot * Math.PI / 180;
       var rx = (px - w / 2) * scaleFactor;
       var ry = (py - h / 2) * scaleFactor;
-      px = Math.round(w / 2 + rx * Math.cos(rad) - ry * Math.sin(rad));
-      py = Math.round(h / 2 + rx * Math.sin(rad) + ry * Math.cos(rad));
-      this.tileLayer.css('transform', 'rotate(' + rot + 'deg) scale(1.25)');
+      px = w / 2 + rx * Math.cos(rad) - ry * Math.sin(rad);
+      py = h / 2 + rx * Math.sin(rad) + ry * Math.cos(rad);
+      var rotStr = rot.toFixed(2);
+      this.tileLayer.css('transform', 'rotate(' + rotStr + 'deg) scale(1.25)');
       if (this.controlsEl) {
-        this.controlsEl.find('.maps-rotate svg').css('transform', 'rotate(' + rot + 'deg)');
+        this.controlsEl.find('.maps-rotate svg').css('transform', 'rotate(' + rotStr + 'deg)');
       }
     }
 
     this.markerEl.css({
-      left: px + 'px',
-      top: py + 'px',
+      left: px.toFixed(2) + 'px',
+      top: py.toFixed(2) + 'px',
       transform: 'translate(-50%, -50%) rotate(' + markerRot + 'deg)'
     });
 
