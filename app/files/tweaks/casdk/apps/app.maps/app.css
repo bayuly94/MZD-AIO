@@ -138,6 +138,41 @@
   overflow: hidden;
 }
 
+[app="app.maps"] .maps-rotate-group {
+  display: flex;
+  flex-direction: row;
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+
+[app="app.maps"] .maps-rotate-group .maps-btn {
+  width: 34px;
+  height: 36px;
+  background: #ffffff;
+  color: #5f6368;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 16px;
+  line-height: 36px;
+}
+
+[app="app.maps"] .maps-rotate-group .maps-rot-left {
+  border-right: 1px solid #e8eaed;
+}
+
+[app="app.maps"].maps-dark .maps-rotate-group,
+[app="app.maps"].maps-dark .maps-rotate-group .maps-btn {
+  background: #202124;
+  color: #e8eaed;
+}
+
+[app="app.maps"].maps-dark .maps-rotate-group .maps-rot-left {
+  border-right-color: #3c4043;
+}
+
 [app="app.maps"] .maps-zoom-group .maps-btn {
   width: 40px;
   height: 40px;
