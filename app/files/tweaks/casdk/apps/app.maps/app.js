@@ -183,6 +183,23 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
   focused: function() {
     $('#SbStatusBar, .StatusBarCtrl').css('background', 'transparent');
+    if (this.followGps && this.gpsLat !== null && this.gpsLon !== null) {
+      this.centerLat = this.gpsLat;
+      this.centerLon = this.gpsLon;
+    } else if (this.gpsLat === null && typeof framework === 'undefined' && navigator.geolocation) {
+      var self = this;
+      navigator.geolocation.getCurrentPosition(function(pos) {
+        if (self.gpsLat === null && pos && pos.coords) {
+          self.gpsLat = pos.coords.latitude;
+          self.gpsLon = pos.coords.longitude;
+          if (self.followGps) {
+            self.centerLat = self.gpsLat;
+            self.centerLon = self.gpsLon;
+          }
+          self.renderMap();
+        }
+      });
+    }
     this.detectUsbMount();
     this.renderMap();
   },
