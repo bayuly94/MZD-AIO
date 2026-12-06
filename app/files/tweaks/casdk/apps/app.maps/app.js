@@ -1441,6 +1441,27 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
         ctx.lineWidth = 4.5 / scaleFactor;
         ctx.stroke();
         ctx.restore();
+      } else if (this.destLat !== null && this.destLon !== null) {
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        if (rot !== 0) {
+          ctx.rotate(rot * Math.PI / 180);
+          ctx.scale(scaleFactor, scaleFactor);
+        }
+        var sX = (this.lon2tileX(lon, this.zoom) - cX) * 256;
+        var sY = (this.lat2tileY(lat, this.zoom) - cY) * 256;
+        var eX = (this.lon2tileX(this.destLon, this.zoom) - cX) * 256;
+        var eY = (this.lat2tileY(this.destLat, this.zoom) - cY) * 256;
+        if (ctx.setLineDash) ctx.setLineDash([10 / scaleFactor, 8 / scaleFactor]);
+        ctx.beginPath();
+        ctx.moveTo(sX, sY);
+        ctx.lineTo(eX, eY);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#1a73e8';
+        ctx.lineWidth = 4 / scaleFactor;
+        ctx.stroke();
+        if (ctx.setLineDash) ctx.setLineDash([]);
+        ctx.restore();
       }
     }
 
