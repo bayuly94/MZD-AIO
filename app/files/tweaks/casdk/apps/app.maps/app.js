@@ -32,6 +32,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.speed = 0;
     this.followGps = true;
     this.autoZoom = true;
+    this.autoLaunched = false;
     this.lastAutoZoomTs = 0;
     this.routeCoords = null;
     this.routeDistMeters = 0;
@@ -148,6 +149,15 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       var s = parseFloat(value);
       if (!isNaN(s)) {
         self.speed = Math.round(s);
+        if (!self.autoLaunched && self.speed > 5 && typeof framework !== 'undefined' && framework.getCurrentApp) {
+          var curApp = framework.getCurrentApp() || '';
+          if (curApp !== '_androidauto' && curApp !== 'androidauto' && curApp !== 'carplay' && curApp !== 'backupcamera' && curApp !== 'app.maps') {
+            self.autoLaunched = true;
+            try {
+              framework.sendEventToMmui('system', 'app_maps', {}, false);
+            } catch (e) {}
+          }
+        }
         if (self.autoZoom && self.followGps) {
           var nowTs = (new Date()).getTime();
           if (nowTs - self.lastAutoZoomTs > 8000) {
