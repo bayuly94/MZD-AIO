@@ -25,6 +25,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.centerLon = 106.8456;
     this.gpsLat = null;
     this.gpsLon = null;
+    this.destLat = null;
+    this.destLon = null;
     this.heading = 0;
     this.speed = 0;
     this.followGps = true;
@@ -409,6 +411,14 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.root = $('<div class="maps-container"></div>').appendTo(this.canvas);
     this.tileLayer = $('<div class="maps-tiles"></div>').appendTo(this.root);
     this.markerEl = $('<div class="maps-marker"><div class="maps-marker-halo"></div><div class="maps-marker-arrow"></div><div class="maps-marker-dot"></div></div>').appendTo(this.root);
+    this.destEl = $(
+      '<div class="maps-dest-marker">' +
+        '<svg viewBox="0 0 36 48" width="34" height="44">' +
+          '<path d="M18 2 C9.2 2 2 9.2 2 18 C2 29.5 18 46 18 46 C18 46 34 29.5 34 18 C34 9.2 26.8 2 18 2 Z" fill="#ea4335" stroke="#ffffff" stroke-width="2.5"/>' +
+          '<circle cx="18" cy="18" r="6" fill="#ffffff"/>' +
+        '</svg>' +
+      '</div>'
+    ).appendTo(this.root);
 
     this.hudEl = $(
       '<div class="maps-hud">' +
@@ -544,6 +554,8 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     this.selectedArea = area;
     this.selectedZRange = area.z || [12, 15];
     this.followGps = false;
+    this.destLat = area.lat;
+    this.destLon = area.lon;
     this.centerLat = area.lat;
     this.centerLon = area.lon;
     this.zoom = Math.min(18, Math.max(12, this.selectedZRange[1]));
@@ -919,6 +931,11 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var markerRot = Math.round(this.heading) + rot;
 
     if (rot !== 0) {
+      var rad = rot * Math.PI / 180;
+      var rx = px - w / 2;
+      var ry = py - h / 2;
+      px = Math.round(w / 2 + rx * Math.cos(rad) - ry * Math.sin(rad));
+      py = Math.round(h / 2 + rx * Math.sin(rad) + ry * Math.cos(rad));
       this.tileLayer.css('transform', 'rotate(' + rot + 'deg) scale(1.25)');
       if (this.controlsEl) {
         this.controlsEl.find('.maps-rotate svg').css('transform', 'rotate(' + rot + 'deg)');
@@ -930,6 +947,30 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
       top: py + 'px',
       transform: 'translate(-50%, -50%) rotate(' + markerRot + 'deg)'
     });
+
+    if (this.destEl) {
+      if (this.destLat !== null && this.destLon !== null) {
+        var dX = this.lon2tileX(this.destLon, this.zoom);
+        var dY = this.lat2tileY(this.destLat, this.zoom);
+        var dxPx = (dX - cX) * 256;
+        var dyPx = (dY - cY) * 256;
+        if (rot !== 0) {
+          var dRad = rot * Math.PI / 180;
+          var rdx = dxPx * Math.cos(dRad) - dyPx * Math.sin(dRad);
+          var rdy = dxPx * Math.sin(dRad) + dyPx * Math.cos(dRad);
+          dxPx = rdx;
+          dyPx = rdy;
+        }
+        this.destEl.css({
+          left: Math.round(w / 2 + dxPx) + 'px',
+          top: Math.round(h / 2 + dyPx) + 'px',
+          transform: 'translate(-50%, -95%)',
+          display: 'block'
+        });
+      } else {
+        this.destEl.hide();
+      }
+    }
   },
 
   updateHud: function() {

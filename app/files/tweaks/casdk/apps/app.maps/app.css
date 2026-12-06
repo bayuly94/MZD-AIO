@@ -82,6 +82,16 @@
   box-sizing: border-box;
 }
 
+[app="app.maps"] .maps-dest-marker {
+  position: absolute;
+  width: 34px;
+  height: 44px;
+  pointer-events: none;
+  z-index: 6;
+  display: none;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4));
+}
+
 [app="app.maps"] .maps-hud {
   position: absolute;
   left: 16px;
