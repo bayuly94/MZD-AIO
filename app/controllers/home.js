@@ -1099,12 +1099,29 @@
       return tiles
     }
 
+    function countBboxTiles (bbox, zMin, zMax) {
+      let total = 0
+      for (let z = zMin; z <= zMax; z++) {
+        const maxT = Math.pow(2, z) - 1
+        const minX = Math.max(0, Math.min(lon2tileX(bbox[2], z), lon2tileX(bbox[3], z)))
+        const maxX = Math.min(maxT, Math.max(lon2tileX(bbox[2], z), lon2tileX(bbox[3], z)))
+        const minY = Math.max(0, Math.min(lat2tileY(bbox[1], z), lat2tileY(bbox[0], z)))
+        const maxY = Math.min(maxT, Math.max(lat2tileY(bbox[1], z), lat2tileY(bbox[0], z)))
+        total += (maxX - minX + 1) * (maxY - minY + 1)
+      }
+      return total
+    }
+
     $scope.updateOfflineEstimate = function () {
       const om = $scope.offlineMaps
       if (!om.selected) return
-      const tiles = computeBboxTiles(om.selected.bbox, om.zMin, om.zMax, 50001)
-      om.tileCount = tiles.length
-      om.estMb = Math.max(1, Math.round((tiles.length * 12) / 1024))
+      om.tileCount = countBboxTiles(om.selected.bbox, om.zMin, om.zMax)
+      om.estMb = Math.max(1, Math.round((om.tileCount * 12) / 1024))
+      if (om.tileCount > 250000) {
+        om.status = `Area "${om.selected.name}" (${om.tileCount.toLocaleString()} tile, ~${om.estMb.toLocaleString()} MB) > batas 250.000 tile. Pilih kota lebih kecil atau zoom lebih rendah.`
+      } else {
+        om.status = `Siap unduh "${om.selected.name}" (${om.tileCount.toLocaleString()} tile, ~${om.estMb.toLocaleString()} MB).`
+      }
     }
 
     $scope.selectOfflinePreset = function (preset) {
@@ -1160,8 +1177,8 @@
     $scope.startOfflineDownload = function () {
       const om = $scope.offlineMaps
       if (!om.selected || om.downloading) return
-      if (om.tileCount > 50000) {
-        om.status = 'Area terlalu besar (>50.000 tile). Gunakan zoom lebih rendah.'
+      if (om.tileCount > 250000) {
+        om.status = `Area terlalu besar (${om.tileCount.toLocaleString()} tile, >250.000). Gunakan zoom lebih rendah atau pilih kota spesifik.`
         return
       }
       const https = require('https')
@@ -1190,7 +1207,7 @@
         mkdirp.sync(path.join(tmpdir, 'maps'))
         fs.writeFileSync(path.join(tmpdir, 'maps', 'places.json'), JSON.stringify(savedPlaces, null, 2))
       }
-      const tiles = computeBboxTiles(om.selected.bbox, om.zMin, om.zMax, 50000)
+      const tiles = computeBboxTiles(om.selected.bbox, om.zMin, om.zMax, 250000)
       let idx = 0
       om.downloading = true
       om.done = 0
