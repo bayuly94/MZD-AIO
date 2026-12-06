@@ -701,8 +701,9 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
     var offsetX = Math.round(w / 2 - (centerTileX - baseX) * 256);
     var offsetY = Math.round(h / 2 - (centerTileY - baseY) * 256);
 
-    var cols = Math.ceil(w / 256) + 2;
-    var rows = Math.ceil(h / 256) + 2;
+    var pad = self.is25D ? 360 : 0;
+    var cols = Math.ceil((w + pad * 2) / 256) + 2;
+    var rows = Math.ceil((h + pad * 2) / 256) + 2;
     var halfC = Math.floor(cols / 2);
     var halfR = Math.floor(rows / 2);
 
@@ -716,7 +717,7 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
 
         var px = offsetX + dx * 256;
         var py = offsetY + dy * 256;
-        if (px + 256 < 0 || px > w || py + 256 < 0 || py > h) continue;
+        if (px + 256 < -pad || px > w + pad || py + 256 < -pad || py > h + pad) continue;
 
         var key = z + '/' + tx + '/' + ty;
         needed[key] = true;
