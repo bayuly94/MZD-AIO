@@ -446,10 +446,15 @@ CustomApplicationsHandler.register('app.maps', new CustomApplication({
   updateHud: function() {
     if (!this.hudEl) return;
     this.hudEl.find('.maps-speed-val').text(this.speed);
-    var parts = ['Z' + this.zoom];
+    var parts = [];
     if (this.usbReady) parts.push('USB');
     if (this.pendingDownloads > 0) parts.push('Downloading...');
-    this.hudEl.find('.maps-info').text(parts.join(' · '));
+    var infoEl = this.hudEl.find('.maps-info');
+    if (parts.length > 0) {
+      infoEl.text(parts.join(' · ')).show();
+    } else {
+      infoEl.text('').hide();
+    }
     this.controlsEl.find('.maps-recenter').toggleClass('active', this.followGps);
   },
 
